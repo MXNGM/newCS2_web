@@ -506,6 +506,24 @@
     ]));
   }
 
+  // ---------- nowości (publiczne) ----------
+  var NEWS = [
+    { date: '2026-12-19', title: 'Test własnego intra i music kitu newCS2',
+      body: ['Ruszyły testy dwóch rzeczy, których w CS2 normalnie nie ma:',
+             '• własny music kit „Malik Montana, Mixtape” - osobna pozycja w ekwipunku, z własną okładką, opisem, odsłuchem i hymnem MVP,',
+             '• własne intro newCS2 (made by HHS Dev) zamiast logo Valve i animacji startowej - razem z dźwiękiem.',
+             'Wszystko działa na prywatnym serwerze newCS2, a po zamknięciu gry pliki wracają do normalnego stanu. Trafi do release już za chwilę.'],
+      video: '/assets/news/test-intro-musickit.mp4' }
+  ];
+  function pNowosci(m) {
+    NEWS.forEach(function (n) {
+      var kids = [h('p', { class: 'meta', text: n.date })];
+      n.body.forEach(function (t) { kids.push(h('p', t)); });
+      if (n.video) kids.push(h('video', { src: n.video, controls: '', preload: 'metadata', class: 'newsvid' }));
+      m.appendChild(box(n.title, kids));
+    });
+  }
+
   // ---------- nawigacja ----------
   function go(id) { location.hash = '#' + id; }
   function side() {
@@ -521,18 +539,19 @@
     var nav = $('nav'); nav.textContent = '';
     var tabs = me ? PANELS.filter(function (p) { return !p.admin || me.is_admin; }) : [];
     var shown = tabs.filter(function (p) { return !p.hidden; });
-    if (!id || (!me && id !== 'login' && id !== 'start')) id = me ? 'glowny' : 'start';
+    if (!id || (!me && id !== 'login' && id !== 'start' && id !== 'nowosci')) id = me ? 'glowny' : 'start';
     if (me && (id === 'login' || id === 'start')) id = 'glowny';
     if (me && !tabs.some(function (p) { return p.id === id; })) id = 'glowny';
     if (!me) {
       nav.appendChild(h('a', { href: '#start', text: 'Start', 'aria-current': id === 'start' ? 'page' : null }));
+      nav.appendChild(h('a', { href: '#nowosci', text: 'Nowości', 'aria-current': id === 'nowosci' ? 'page' : null }));
       nav.appendChild(h('a', { href: '#login', text: 'Login', 'aria-current': id === 'login' ? 'page' : null }));
     }
     shown.forEach(function (p) { var a = h('a', { href: '#' + p.id, text: p.label }); if (p.id === id || (p.id === 'admin' && id === 'admin-dodaj')) a.setAttribute('aria-current', 'page'); nav.appendChild(a); });
     if (me) nav.appendChild(h('button', { type: 'button', text: 'Wyloguj', on: { click: function () { api('logout', 'POST', {}).then(function () { me = null; side(); go('start'); view(); }); } } }));
     nav.appendChild(h('a', { class: 'home', href: 'https://newcs2.hoppe.org.pl', text: 'newcs2.hoppe.org.pl' }));
     var m = $('main'); m.textContent = '';
-    if (!me) return id === 'login' ? pLogin(m) : pStart(m);
+    if (!me) return id === 'login' ? pLogin(m) : id === 'nowosci' ? pNowosci(m) : pStart(m);
     tabs.filter(function (p) { return p.id === id; })[0].render(m);
     side();
   }

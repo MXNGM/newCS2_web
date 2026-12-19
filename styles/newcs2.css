@@ -149,3 +149,5 @@ hr { border: 0; border-top: 1px dashed #bbb; margin: 12px 0; }
 .pktree > .leaf { font-weight: bold; padding: 4px 6px; }
 .pkmain { min-width: 0; }
 @media (max-width: 700px) { .picker { grid-template-columns: 1fr; } }
+
+.newsvid { display: block; width: 100%; max-width: 720px; margin-top: 8px; background: #000; border: 1px solid #333; }
