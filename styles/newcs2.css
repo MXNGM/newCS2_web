@@ -103,3 +103,20 @@ td .act.bad:hover { border-color: #c0392b; color: #c0392b; }
   .top h1 { font-size: 34px; }
   .box .in { overflow-wrap: anywhere; overflow-x: auto; }
 }
+
+/* panele gracza */
+.items { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.item { padding: 7px 9px; background: #fff; border: 1px solid #cfcfcf; border-left: 4px solid #9a9a9a; border-radius: 3px; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); font-size: 12px; }
+.item b { display: block; margin-bottom: 2px; }
+.item .acts { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.item.r1 { border-left-color: #b0c3d9; } .item.r2 { border-left-color: #5e98d9; } .item.r3 { border-left-color: #4b69ff; }
+.item.r4 { border-left-color: #8847ff; } .item.r5 { border-left-color: #d32ce6; } .item.r6 { border-left-color: #eb4b4b; } .item.r7 { border-left-color: #e4ae39; }
+.coin { display: inline-block; padding: 0 6px; font-weight: bold; color: #7a4a00; background: linear-gradient(#ffe9a8, #f3c64f); border: 1px solid #c9951a; border-radius: 3px; }
+.limited { color: #c0261b; font-weight: bold; font-size: 11px; }
+.acts button, .box .in > button.act, .act { margin-right: 4px; padding: 2px 7px; font: 11px Verdana, sans-serif; cursor: pointer; background: linear-gradient(#fdfdfd, #dadada); border: 1px solid #aaa; border-radius: 3px; }
+.act:hover { background: linear-gradient(#fff, #ececec); border-color: #e8890c; }
+.act.bad:hover { border-color: #c0392b; color: #c0392b; }
+.form button.dl, button.dl { width: auto; display: inline-block; padding: 7px 16px; }
+.form h2 { margin: 0; }
+.form label input[type=checkbox] { width: auto; }
+hr { border: 0; border-top: 1px dashed #bbb; margin: 12px 0; }

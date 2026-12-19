@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#2f3541">
-  <meta name="description" content="newCS2 - prywatny serwer Counter-Strike 2 od HHS Dev. Panel zarządzania kontami.">
+  <meta name="description" content="newCS2 - prywatny serwer Counter-Strike 2 od HHS Dev. Panel gracza: ekwipunek, rynek, sklep, misje.">
   <title>newCS2 - panel</title>
   <link rel="stylesheet" href="/styles/newcs2.css">
 </head>
@@ -17,95 +17,10 @@
     </div>
   </header>
 
-  <nav class="nav" aria-label="Menu główne">
-    <a href="#start" data-nav="start">Start</a>
-    <a href="#login" data-nav="login" id="nav-login">Login</a>
-    <a href="#konto" data-nav="konto" id="nav-konto" hidden>Moje konto</a>
-    <a href="#baza" data-nav="baza" id="nav-baza">Baza Danych</a>
-    <button type="button" id="nav-logout" hidden>Wyloguj</button>
-    <a class="home" href="https://newcs2.hoppe.org.pl">newcs2.hoppe.org.pl</a>
-  </nav>
+  <nav class="nav" id="nav" aria-label="Menu główne"></nav>
 
   <div class="cols">
-    <main>
-      <section data-view="start">
-        <div class="box">
-          <h2>Czym jest newCS2?</h2>
-          <div class="in">
-            <p><b>newCS2</b> to prywatny serwer Counter-Strike 2. Podmienia pliki gry, którą już masz, tylko na czas uruchomienia &mdash; po zamknięciu wszystko wraca do normy.</p>
-            <p>Docelowo: customowy matchmaking, rangi, operacje, skiny, postacie i music kity, skrzynki do wygrania oraz integracja z tym panelem.</p>
-          </div>
-        </div>
-        <div class="box">
-          <h2>Panel</h2>
-          <div class="in">
-            <p>Zaloguj się albo załóż konto. Nowe konta musi zatwierdzić administrator.</p>
-          </div>
-        </div>
-      </section>
-
-      <section data-view="login" hidden>
-        <div class="two">
-          <div class="box">
-            <h2>Logowanie</h2>
-            <div class="in">
-              <form class="form" id="f-login" autocomplete="on">
-                <label for="l-user">Login</label>
-                <input id="l-user" name="username" autocomplete="username" required maxlength="32">
-                <label for="l-pass">Hasło</label>
-                <input id="l-pass" name="password" type="password" autocomplete="current-password" required maxlength="128">
-                <button type="submit">Zaloguj</button>
-                <div class="msg" id="m-login" role="status" hidden></div>
-              </form>
-            </div>
-          </div>
-          <div class="box">
-            <h2>Załóż konto</h2>
-            <div class="in">
-              <form class="form" id="f-reg" autocomplete="on">
-                <label for="r-user">Login</label>
-                <input id="r-user" name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+">
-                <label for="r-pass">Hasło (min. 8 znaków)</label>
-                <input id="r-pass" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
-                <label for="r-pass2">Powtórz hasło</label>
-                <input id="r-pass2" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
-                <button type="submit">Utwórz konto</button>
-                <div class="msg" id="m-reg" role="status" hidden></div>
-              </form>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section data-view="konto" hidden>
-        <div class="box">
-          <h2>Moje konto</h2>
-          <div class="in" id="konto-body"></div>
-        </div>
-      </section>
-
-      <section data-view="baza" hidden>
-        <div class="box" id="baza-gate" hidden>
-          <h2>Baza Danych</h2>
-          <div class="in" id="baza-gate-msg"></div>
-        </div>
-        <div id="baza-admin" hidden>
-          <div class="box warn">
-            <h2>Konta czekające na zatwierdzenie</h2>
-            <div class="in"><div id="pending"></div></div>
-          </div>
-          <div class="box">
-            <h2>Konta i ekwipunki</h2>
-            <div class="in"><div id="all"></div></div>
-          </div>
-          <div class="box" id="inv-box" hidden>
-            <h2 id="inv-title">Ekwipunek</h2>
-            <div class="in"><pre id="inv-pre" style="max-height:320px;overflow:auto;margin:0;font-size:11px"></pre></div>
-          </div>
-        </div>
-      </section>
-    </main>
-
+    <main id="main"></main>
     <aside class="side">
       <div class="box">
         <h2>Status</h2>
@@ -132,9 +47,11 @@
 
 <script>
 (function () {
-  var $ = function (id) { return document.getElementById(id); };
+  'use strict';
   var me = null;
+  var $ = function (id) { return document.getElementById(id); };
 
+  // ---------- pomocnicze ----------
   function api(path, method, body) {
     var opt = { method: method || 'GET', credentials: 'same-origin', headers: {} };
     if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
@@ -145,165 +62,340 @@
       });
     });
   }
-
-  function el(tag, text, cls) {
+  function h(tag, a, kids) {
     var e = document.createElement(tag);
-    if (text != null) e.textContent = text;
-    if (cls) e.className = cls;
+    if (typeof a === 'string') e.textContent = a;
+    else if (a) for (var k in a) {
+      if (k === 'text') e.textContent = a[k];
+      else if (k === 'class') e.className = a[k];
+      else if (k === 'on') for (var ev in a.on) e.addEventListener(ev, a.on[ev]);
+      else if (a[k] != null) e.setAttribute(k, a[k]);
+    }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return e;
   }
+  function box(title, kids, cls) { return h('div', { class: 'box' + (cls ? ' ' + cls : '') }, [h('h2', title), h('div', { class: 'in' }, kids)]); }
+  function msgBox() { var m = h('div', { class: 'msg', role: 'status', hidden: '' }); m.show = function (t, ok) { m.hidden = !t; m.textContent = t || ''; m.className = 'msg ' + (ok ? 'ok' : 'err'); }; return m; }
+  function button(text, fn, cls) { var b = h('button', { type: 'button', class: cls || 'act', text: text }); b.addEventListener('click', fn); return b; }
+  function field(label, input) { return h('div', null, [h('label', label), input]); }
+  function fail(e) { alert(e.message); }
+  function when(s) { return new Date(s).toLocaleString('pl-PL'); }
+  function refreshMe() { return api('me').then(function (d) { me = d.user; side(); }); }
 
-  function msg(id, text, ok) {
-    var m = $(id);
-    m.hidden = !text;
-    m.textContent = text || '';
-    m.className = 'msg ' + (ok ? 'ok' : 'err');
+  var WEAPONS = { 1: 'Desert Eagle', 2: 'Dual Berettas', 3: 'Five-SeveN', 4: 'Glock-18', 7: 'AK-47', 8: 'AUG', 9: 'AWP', 10: 'FAMAS', 11: 'G3SG1', 13: 'Galil AR', 14: 'M249', 16: 'M4A4', 17: 'MAC-10', 19: 'P90', 23: 'MP5-SD', 24: 'UMP-45', 25: 'XM1014', 26: 'PP-Bizon', 27: 'MAG-7', 28: 'Negev', 29: 'Sawed-Off', 30: 'Tec-9', 31: 'Zeus x27', 32: 'P2000', 33: 'MP7', 34: 'MP9', 35: 'Nova', 36: 'P250', 38: 'SCAR-20', 39: 'SG 553', 40: 'SSG 08', 60: 'M4A1-S', 61: 'USP-S', 63: 'CZ75-Auto', 64: 'R8 Revolver', 500: 'Bayonet', 505: 'Flip Knife', 506: 'Gut Knife', 507: 'Karambit', 508: 'M9 Bayonet', 509: 'Huntsman Knife', 512: 'Falchion Knife', 514: 'Bowie Knife', 515: 'Butterfly Knife', 516: 'Shadow Daggers', 519: 'Ursus Knife', 520: 'Navaja Knife', 522: 'Stiletto Knife', 523: 'Talon Knife', 1314: 'Zestaw utworów' };
+  var RARITY = ['', 'Konsumencka', 'Przemysłowa', 'Wojskowa', 'Ograniczona', 'Tajna', 'Ukryta', 'Złota'];
+  var RANKS = ['Brak rangi', 'Silver I', 'Silver II', 'Silver III', 'Silver IV', 'Silver Elite', 'Silver Elite Master', 'Gold Nova I', 'Gold Nova II', 'Gold Nova III', 'Gold Nova Master', 'Master Guardian I', 'Master Guardian II', 'Master Guardian Elite', 'Distinguished Master Guardian', 'Legendary Eagle', 'Legendary Eagle Master', 'Supreme Master First Class', 'The Global Elite'];
+
+  function itemName(it) {
+    if (it.name) return it.name;
+    var n = WEAPONS[it.def_index] || ('Przedmiot #' + it.def_index);
+    return it.paint_index != null ? n + ' | skin #' + it.paint_index : n;
+  }
+  function itemCard(it, actions) {
+    var meta = [RARITY[it.rarity] || '', it.paint_wear != null ? 'float ' + Number(it.paint_wear).toFixed(4) : '', it.stat_trak != null ? 'StatTrak' : ''].filter(Boolean).join(' · ');
+    return h('div', { class: 'item r' + (it.rarity || 1) }, [h('b', itemName(it)), h('div', { class: 'meta', text: meta || ' ' }), h('div', { class: 'acts' }, actions || [])]);
+  }
+  function itemGrid(list, actionsFor) {
+    if (!list.length) return h('p', { class: 'meta', text: 'Pusto.' });
+    return h('div', { class: 'items' }, list.map(function (it) { return itemCard(it, actionsFor ? actionsFor(it) : []); }));
+  }
+  function coins(n) { return h('span', { class: 'coin', text: n + ' monet' }); }
+
+  // formularz przedmiotu (admin): zwraca {el, get()}
+  function itemForm() {
+    var f = {
+      name: h('input', { maxlength: 80, placeholder: 'np. AK-47 | Redline' }),
+      def: h('input', { type: 'number', min: 1, list: 'weapons-dl', placeholder: 'def_index, np. 7' }),
+      paint: h('input', { type: 'number', min: 0, placeholder: 'paint_index (puste = bez skina)' }),
+      wear: h('input', { type: 'number', min: 0, max: 1, step: '0.0001', value: '0.07' }),
+      seed: h('input', { type: 'number', min: 0, max: 1000, value: '1' }),
+      rar: h('select', null, [1, 2, 3, 4, 5, 6, 7].map(function (i) { return h('option', { value: i, text: i + ' - ' + RARITY[i] }); })),
+      st: h('input', { type: 'checkbox' })
+    };
+    f.rar.value = '4';
+    if (!$('weapons-dl')) { var dl = h('datalist', { id: 'weapons-dl' }); Object.keys(WEAPONS).forEach(function (k) { dl.appendChild(h('option', { value: k, label: WEAPONS[k] })); }); document.body.appendChild(dl); }
+    var el = h('div', { class: 'form' }, [
+      field('Nazwa (do wyświetlania)', f.name), field('def_index (broń/nóż; lista podpowiada numery)', f.def),
+      field('paint_index (skin)', f.paint), field('Float (zużycie 0-1)', f.wear), field('Seed (wzór)', f.seed),
+      field('Rzadkość', f.rar), h('label', null, [f.st, ' StatTrak'])
+    ]);
+    return {
+      el: el,
+      get: function () {
+        var it = { name: f.name.value, def_index: Number(f.def.value), rarity: Number(f.rar.value), stat_trak: f.st.checked };
+        if (f.paint.value !== '') { it.paint_index = Number(f.paint.value); it.paint_wear = Number(f.wear.value); it.paint_seed = Number(f.seed.value); }
+        return it;
+      }
+    };
+  }
+  function stripItem(it) { var c = {}; for (var k in it) if (k !== 'id' && k !== 'unacknowledged' && k !== 'equipped') c[k] = it[k]; return c; }
+
+  // ---------- panele ----------
+  var PANELS = [
+    { id: 'glowny', label: 'Panel główny', auth: true, render: pGlowny },
+    { id: 'rangi', label: 'Rangi', auth: true, render: pRangi },
+    { id: 'rynek', label: 'Rynek', auth: true, render: pRynek },
+    { id: 'ekwipunek', label: 'Ekwipunek', auth: true, render: pEkwipunek },
+    { id: 'misje', label: 'Misje', auth: true, render: pMisje },
+    { id: 'sklep', label: 'Sklep', auth: true, render: pSklep },
+    { id: 'operacja', label: 'Operacja', auth: true, render: pOperacja },
+    { id: 'profil', label: 'Profil', auth: true, render: pProfil },
+    { id: 'admin', label: 'ADMIN', auth: true, admin: true, render: pAdmin }
+  ];
+
+  function pGlowny(m) {
+    api('profile').then(function (d) {
+      var p = d.profile;
+      m.appendChild(box('Witaj, ' + me.username + '!', [
+        h('p', null, ['Masz ', coins(p.coins), '.']),
+        h('p', null, ['newCS2 to prywatny serwer Counter-Strike 2. Tu zarządzasz ekwipunkiem, handlujesz z innymi graczami, kupujesz w sklepie i wykonujesz misje.']),
+        h('p', { class: 'meta', text: 'Wybierz panel z menu u góry.' })
+      ]));
+      m.appendChild(box('Twoje liczby', [h('table', null, [
+        row('Otwarte skrzynki', p.crates_opened), row('Różne skiny', p.skins), row('Poziom w CS', p.player_level)
+      ])]));
+    }).catch(fail);
+  }
+  function row(a, b) { return h('tr', null, [h('th', a), h('td', String(b))]); }
+
+  function pRangi(m) {
+    api('ranks').then(function (d) {
+      m.appendChild(box('Premier', [h('p', null, [h('b', d.premier_rating ? String(d.premier_rating) : 'Brak ratingu'), ' — rating Premier']), h('p', { class: 'meta', text: 'Rangi są tylko do odczytu: aktualizuje je serwer.' })]));
+      var rows = Object.keys(d.competitive).map(function (k) { return h('tr', null, [h('td', k), h('td', RANKS[d.competitive[k]] || 'Brak rangi')]); });
+      m.appendChild(box('Competitive (rangi na mapach)', [h('table', null, [h('thead', null, [h('tr', null, [h('th', 'Mapa'), h('th', 'Ranga')])]), h('tbody', null, rows)])]));
+      m.appendChild(box('Wingman', [h('p', null, ['Wygrane: ', h('b', String(d.wingman_wins))])]));
+    }).catch(fail);
   }
 
-  // ----- widoki -----
-  function view() {
-    var v = (location.hash || '#start').slice(1);
-    if (['start', 'login', 'konto', 'baza'].indexOf(v) < 0) v = 'start';
-    if (v === 'login' && me) v = 'konto';
-    if (v === 'konto' && !me) v = 'login';
-    document.querySelectorAll('[data-view]').forEach(function (s) { s.hidden = s.getAttribute('data-view') !== v; });
-    document.querySelectorAll('[data-nav]').forEach(function (a) {
-      if (a.getAttribute('data-nav') === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  function pRynek(m) {
+    var msg = msgBox();
+    var inv = h('div'), list = h('div');
+    function load() {
+      Promise.all([api('market'), api('inventory')]).then(function (r) {
+        list.textContent = ''; inv.textContent = '';
+        var L = r[0].listings;
+        list.appendChild(L.length ? h('div', { class: 'items' }, L.map(function (l) {
+          return itemCard(l.item, [h('span', { class: 'coin', text: l.price }), h('span', { class: 'meta', text: ' od ' + l.seller + ' ' }),
+            l.mine ? button('Wycofaj', function () { act({ action: 'cancel', listing_id: l.id }); }, 'act bad')
+                   : button('Kup', function () { act({ action: 'buy', listing_id: l.id }); })]);
+        })) : h('p', { class: 'meta', text: 'Brak ofert.' }));
+        inv.appendChild(itemGrid(r[1].inventory, function (it) {
+          return [button('Wystaw', function () {
+            var p = prompt('Cena w monetach dla: ' + itemName(it), '50');
+            if (p) act({ action: 'list', item_id: it.id, price: Number(p) });
+          })];
+        }));
+      }).catch(fail);
+    }
+    function act(b) { api('market', 'POST', b).then(function () { msg.show('Gotowe.', true); return refreshMe(); }).then(load).catch(function (e) { msg.show(e.message); }); }
+    m.appendChild(box('Rynek graczy', [msg, list]));
+    m.appendChild(box('Twoje przedmioty (wystaw na sprzedaż)', [inv]));
+    load();
+  }
+
+  function pEkwipunek(m) {
+    var wrap = h('div'), msg = msgBox();
+    function load() {
+      api('inventory').then(function (d) {
+        wrap.textContent = '';
+        wrap.appendChild(itemGrid(d.inventory, me.is_admin ? function (it) {
+          return [button('Do sklepu', function () { shopForm(it); }), button('Usuń', function () {
+            if (confirm('Usunąć ' + itemName(it) + '?')) api('user-action', 'POST', { id: me.id, action: 'remove_item', item_id: it.id }).then(load).catch(fail);
+          }, 'act bad')];
+        } : null));
+      }).catch(fail);
+    }
+    function shopForm(it) {
+      var price = h('input', { type: 'number', min: 0, value: '100' }), lim = h('input', { type: 'number', min: 1, placeholder: 'puste = bez limitu' }),
+          end = h('input', { type: 'datetime-local' }), once = h('input', { type: 'checkbox' }), m2 = msgBox();
+      var f = h('div', { class: 'form' }, [h('p', null, [h('b', 'Dodaj do sklepu: ' + itemName(it))]), field('Cena (monety)', price), field('Limit sztuk', lim), field('Koniec oferty', end),
+        h('label', null, [once, ' tylko raz na konto']), button('Dodaj do sklepu', function () {
+          api('shop', 'POST', { action: 'add', item: stripItem(it), price: Number(price.value), supply_limit: lim.value, ends_at: end.value ? new Date(end.value).toISOString() : '', once_per_account: once.checked })
+            .then(function () { m2.show('Dodano do sklepu.', true); }).catch(function (e) { m2.show(e.message); });
+        }, 'dl'), m2]);
+      shopHolder.textContent = ''; shopHolder.appendChild(box('Do sklepu', [f], 'warn'));
+    }
+    var shopHolder = h('div');
+    m.appendChild(box('Ekwipunek', [msg, wrap]));
+    m.appendChild(shopHolder);
+    if (me.is_admin) {
+      var form = itemForm(), m3 = msgBox();
+      m.appendChild(box('Admin: dodaj przedmiot do swojego ekwipunku', [form.el, button('Dodaj przedmiot', function () {
+        api('user-action', 'POST', { id: me.id, action: 'add_item', item: form.get() }).then(function () { m3.show('Dodano.', true); load(); }).catch(function (e) { m3.show(e.message); });
+      }, 'dl'), m3], 'warn'));
+    }
+    load();
+  }
+
+  function pMisje(m) {
+    api('missions').then(function (d) {
+      m.appendChild(box('Misje', [h('p', { class: 'meta', text: 'Nagrody w monetach (docelowo także skiny i tokeny). Misje zalicza serwer GC automatycznie.' }),
+        h('table', null, [h('thead', null, [h('tr', null, [h('th', 'Misja'), h('th', 'Nagroda'), h('th', 'Status')])]), h('tbody', null, d.missions.map(function (x) {
+          return h('tr', null, [h('td', null, [h('b', x.title), h('div', { class: 'meta', text: x.desc })]), h('td', null, [coins(x.reward)]),
+            h('td', null, [x.done ? h('span', { class: 'tag', text: 'ukończona ' + when(x.completed_at) }) : h('span', { class: 'tag wait', text: 'do zrobienia' })])]);
+        }))])]));
+    }).catch(fail);
+  }
+
+  function pSklep(m) {
+    var msg = msgBox(), list = h('div');
+    function load() {
+      api('shop').then(function (d) {
+        list.textContent = '';
+        if (!d.items.length) { list.appendChild(h('p', { class: 'meta', text: 'Sklep jest pusty.' })); return; }
+        list.appendChild(h('div', { class: 'items' }, d.items.map(function (s) {
+          var left = s.supply_limit != null ? s.supply_limit - s.sold : null;
+          var acts = [coins(s.price)];
+          if (s.supply_limit != null) acts.push(h('span', { class: 'limited', text: 'LIMITOWANY ZAPAS: ' + Math.max(left, 0) + '/' + s.supply_limit }));
+          if (s.ends_at) acts.push(h('span', { class: 'meta', text: ' do ' + when(s.ends_at) }));
+          if (s.once_per_account) acts.push(h('span', { class: 'meta', text: ' (raz na konto)' }));
+          var soldOut = left != null && left <= 0, over = s.ends_at && new Date(s.ends_at) < new Date();
+          if (soldOut || over || (s.once_per_account && s.bought)) acts.push(h('span', { class: 'tag wait', text: soldOut ? 'wyprzedane' : over ? 'zakończone' : 'już kupiono' }));
+          else acts.push(button('Kup', function () {
+            api('shop', 'POST', { action: 'buy', id: s.id }).then(function () { msg.show('Kupiono! Przedmiot jest w ekwipunku.', true); return refreshMe(); }).then(load).catch(function (e) { msg.show(e.message); });
+          }));
+          if (me.is_admin) acts.push(button('Usuń ze sklepu', function () { api('shop', 'POST', { action: 'remove', id: s.id }).then(load).catch(fail); }, 'act bad'));
+          return itemCard(s.item, acts);
+        })));
+      }).catch(fail);
+    }
+    m.appendChild(box('Sklep', [msg, list]));
+    if (me.is_admin) m.appendChild(box('Admin', [h('p', { class: 'meta', text: 'Przedmiot do sklepu dodasz z panelu Ekwipunek (przycisk „Do sklepu” przy przedmiocie).' })], 'warn'));
+    load();
+  }
+
+  function pOperacja(m) { m.appendChild(box('Operacja', [h('p', 'Na razie nic tu nie ma.')])); }
+
+  function pProfil(m) {
+    api('profile').then(function (d) {
+      var p = d.profile;
+      m.appendChild(box('Statystyki', [h('table', null, [row('Login', p.username), row('Steam ID', p.steam_id), row('Konto założone', when(p.created_at)), row('Monety', p.coins),
+        row('Otwarte skrzynki', p.crates_opened), row('Zabójstwa', p.kills), row('Wydane monety', p.coins_spent), row('Różne skiny', p.skins), row('Poziom w CS', p.player_level)])]));
+      var nl = h('input', { maxlength: 32 }), pw = h('input', { type: 'password', autocomplete: 'current-password' }), m1 = msgBox();
+      m.appendChild(box('Zmiana loginu', [h('div', { class: 'form' }, [field('Nowy login', nl), field('Hasło', pw), button('Zmień login', function () {
+        api('profile', 'POST', { action: 'change_login', new_username: nl.value, password: pw.value }).then(function () { m1.show('Login zmieniony.', true); return refreshMe(); }).catch(function (e) { m1.show(e.message); });
+      }, 'dl'), m1])]));
+      var op = h('input', { type: 'password', autocomplete: 'current-password' }), np = h('input', { type: 'password', autocomplete: 'new-password' }), m2 = msgBox();
+      m.appendChild(box('Zmiana hasła', [h('div', { class: 'form' }, [field('Obecne hasło', op), field('Nowe hasło (min. 8 znaków)', np), button('Zmień hasło', function () {
+        api('profile', 'POST', { action: 'change_password', old_password: op.value, new_password: np.value }).then(function () { m2.show('Hasło zmienione.', true); op.value = np.value = ''; }).catch(function (e) { m2.show(e.message); });
+      }, 'dl'), m2])]));
+    }).catch(fail);
+  }
+
+  function pAdmin(m) {
+    var pend = h('div'), all = h('div'), detail = h('div');
+    function load() {
+      api('users').then(function (d) {
+        pend.textContent = ''; all.textContent = '';
+        pend.appendChild(usersTable(d.users.filter(function (u) { return !u.approved; })));
+        all.appendChild(usersTable(d.users.filter(function (u) { return u.approved; })));
+      }).catch(fail);
+    }
+    function usersTable(list) {
+      if (!list.length) return h('p', { class: 'meta', text: 'Brak.' });
+      var tb = h('tbody');
+      list.forEach(function (u) {
+        var a = h('td');
+        function btn(l, action, bad, extra) {
+          a.appendChild(button(l, function () {
+            if (bad && !confirm(l + ': ' + u.username + '?')) return;
+            api('user-action', 'POST', Object.assign({ id: u.id, action: action }, extra ? extra() : {})).then(load).catch(fail);
+          }, 'act' + (bad ? ' bad' : '')));
+        }
+        if (!u.approved) btn('Zatwierdź', 'approve');
+        if (u.approved) {
+          a.appendChild(button('Ekwipunek', function () { openInv(u); }));
+          a.appendChild(button('Monety ±', function () { var v = prompt('Ile monet dodać (ujemne = odjąć)?', '50'); if (v) api('user-action', 'POST', { id: u.id, action: 'adjust_coins', amount: Number(v) }).then(load).catch(fail); }));
+        }
+        if (u.username !== me.username) {
+          if (u.approved && !u.is_admin) btn('Nadaj admina', 'make_admin');
+          if (u.is_admin) btn('Zabierz admina', 'remove_admin');
+          btn(u.approved ? 'Usuń' : 'Odrzuć', 'delete', true);
+        }
+        var c1 = h('td', null, [u.username, u.is_admin ? h('span', { class: 'tag', text: 'admin' }) : null, !u.approved ? h('span', { class: 'tag wait', text: 'czeka' }) : null]);
+        tb.appendChild(h('tr', null, [c1, h('td', u.steam_id || '-'), h('td', String(u.coins)), h('td', String(u.items)), h('td', when(u.created_at)), a]));
+      });
+      return h('table', null, [h('thead', null, [h('tr', null, ['Login', 'Steam ID', 'Monety', 'Przedm.', 'Utworzono', 'Akcje'].map(function (x) { return h('th', x); }))]), tb]);
+    }
+    function openInv(u) {
+      api('users?id=' + u.id).then(function (d) {
+        var form = itemForm(), mm = msgBox();
+        detail.textContent = '';
+        detail.appendChild(box('Ekwipunek: ' + d.username + ' (' + d.inventory.length + ')', [
+          itemGrid(d.inventory, function (it) { return [button('Usuń', function () { api('user-action', 'POST', { id: u.id, action: 'remove_item', item_id: it.id }).then(function () { openInv(u); load(); }).catch(fail); }, 'act bad')]; }),
+          h('hr'), h('b', 'Dodaj przedmiot'), form.el,
+          button('Dodaj przedmiot graczowi', function () { api('user-action', 'POST', { id: u.id, action: 'add_item', item: form.get() }).then(function () { openInv(u); load(); }).catch(function (e) { mm.show(e.message); }); }, 'dl'), mm,
+          button('Wyczyść cały ekwipunek', function () { if (confirm('Wyczyścić ekwipunek ' + d.username + '?')) api('user-action', 'POST', { id: u.id, action: 'clear_inventory' }).then(function () { openInv(u); load(); }).catch(fail); }, 'act bad')
+        ]));
+        detail.scrollIntoView();
+      }).catch(fail);
+    }
+    m.appendChild(box('Konta czekające na zatwierdzenie', [pend], 'warn'));
+    m.appendChild(box('Wszystkie konta', [all]));
+    m.appendChild(detail);
+    load();
+  }
+
+  // ---------- logowanie ----------
+  function pLogin(m) {
+    var lu = h('input', { maxlength: 32, autocomplete: 'username', required: '' }), lp = h('input', { type: 'password', autocomplete: 'current-password', required: '', maxlength: 128 }), lm = msgBox();
+    var ru = h('input', { maxlength: 32, minlength: 3, autocomplete: 'username', required: '', pattern: '[A-Za-z0-9_.\\-]+' }), rp = h('input', { type: 'password', minlength: 8, maxlength: 128, autocomplete: 'new-password', required: '' }),
+        rp2 = h('input', { type: 'password', minlength: 8, maxlength: 128, autocomplete: 'new-password', required: '' }), rm = msgBox();
+    var fl = h('form', { class: 'form' }, [field('Login', lu), field('Hasło', lp), h('button', { type: 'submit', text: 'Zaloguj' }), lm]);
+    fl.addEventListener('submit', function (ev) {
+      ev.preventDefault(); lm.show('');
+      api('login', 'POST', { username: lu.value, password: lp.value }).then(function () { lp.value = ''; return refreshMe(); }).then(function () { go('glowny'); }).catch(function (e) { lm.show(e.message); });
     });
-    if (v === 'konto') renderAccount();
-    if (v === 'baza') loadBaza();
+    var fr = h('form', { class: 'form' }, [field('Login (3-32 znaki: litery, cyfry, _ . -)', ru), field('Hasło (min. 8 znaków)', rp), field('Powtórz hasło', rp2), h('button', { type: 'submit', text: 'Utwórz konto' }), rm,
+      h('p', { class: 'meta', text: 'Konto musi zatwierdzić administrator. Na start dostajesz 100 monet i pusty ekwipunek.' })]);
+    fr.addEventListener('submit', function (ev) {
+      ev.preventDefault(); rm.show('');
+      if (rp.value !== rp2.value) return rm.show('Hasła nie są takie same');
+      api('register', 'POST', { username: ru.value, password: rp.value }).then(function (d) { rm.show(d.message, true); fr.reset(); }).catch(function (e) { rm.show(e.message); });
+    });
+    m.appendChild(h('div', { class: 'two' }, [box('Logowanie', [fl]), box('Załóż konto', [fr])]));
   }
 
-  function applyUser() {
-    $('nav-login').hidden = !!me;
-    $('nav-konto').hidden = !me;
-    $('nav-logout').hidden = !me;
-    var s = $('side-status');
-    s.textContent = '';
+  function pStart(m) {
+    m.appendChild(box('Czym jest newCS2?', [
+      h('p', null, [h('b', 'newCS2'), ' to prywatny serwer Counter-Strike 2. Podmienia pliki gry, którą już masz, tylko na czas uruchomienia — po zamknięciu wszystko wraca do normy.']),
+      h('p', 'Docelowo: customowy matchmaking, rangi, operacje, skiny, postacie i music kity, skrzynki do wygrania oraz integracja z tym panelem.'),
+      h('p', null, [h('a', { href: '#login', text: 'Zaloguj się albo załóż konto' }), ' (nowe konta zatwierdza administrator).'])
+    ]));
+  }
+
+  // ---------- nawigacja ----------
+  function go(id) { location.hash = '#' + id; }
+  function side() {
+    var s = $('side-status'); s.textContent = '';
     if (me) {
-      s.appendChild(document.createTextNode('Zalogowany jako '));
-      s.appendChild(el('b', me.username));
-      if (me.is_admin) s.appendChild(el('span', 'admin', 'tag'));
-    } else {
-      s.textContent = 'Nie jesteś zalogowany.';
+      s.appendChild(document.createTextNode('Zalogowany jako ')); s.appendChild(h('b', me.username));
+      if (me.is_admin) s.appendChild(h('span', { class: 'tag', text: 'admin' }));
+      s.appendChild(h('div', null, [coins(me.coins)]));
+    } else s.textContent = 'Nie jesteś zalogowany.';
+  }
+  function view() {
+    var id = (location.hash || '').slice(1);
+    var nav = $('nav'); nav.textContent = '';
+    var tabs = me ? PANELS.filter(function (p) { return !p.admin || me.is_admin; }) : [];
+    if (!id || (!me && id !== 'login' && id !== 'start')) id = me ? 'glowny' : 'start';
+    if (me && (id === 'login' || id === 'start')) id = 'glowny';
+    if (me && !tabs.some(function (p) { return p.id === id; })) id = 'glowny';
+    if (!me) {
+      nav.appendChild(h('a', { href: '#start', text: 'Start', 'aria-current': id === 'start' ? 'page' : null }));
+      nav.appendChild(h('a', { href: '#login', text: 'Login', 'aria-current': id === 'login' ? 'page' : null }));
     }
-    view();
+    tabs.forEach(function (p) { var a = h('a', { href: '#' + p.id, text: p.label }); if (p.id === id) a.setAttribute('aria-current', 'page'); nav.appendChild(a); });
+    if (me) nav.appendChild(h('button', { type: 'button', text: 'Wyloguj', on: { click: function () { api('logout', 'POST', {}).then(function () { me = null; side(); go('start'); view(); }); } } }));
+    nav.appendChild(h('a', { class: 'home', href: 'https://newcs2.hoppe.org.pl', text: 'newcs2.hoppe.org.pl' }));
+    var m = $('main'); m.textContent = '';
+    if (!me) return id === 'login' ? pLogin(m) : pStart(m);
+    tabs.filter(function (p) { return p.id === id; })[0].render(m);
+    side();
   }
-
-  function renderAccount() {
-    var b = $('konto-body');
-    b.textContent = '';
-    var p = el('p');
-    p.appendChild(document.createTextNode('Login: '));
-    p.appendChild(el('b', me.username));
-    b.appendChild(p);
-    b.appendChild(el('p', me.is_admin ? 'Typ konta: administrator.' : 'Typ konta: zwykłe, zatwierdzone.'));
-    b.appendChild(el('p', 'Tu pojawią się Twoje dane z newCS2 (ekwipunek, ranga).', 'meta'));
-  }
-
-  // ----- admin -----
-  function usersTable(list, withApprove) {
-    if (!list.length) return el('p', 'Brak.', 'meta');
-    var t = el('table'), h = el('thead'), hr = el('tr');
-    ['Login', 'Steam ID', 'Poz.', 'Przedm.', 'Utworzono', 'Akcje'].forEach(function (x) { hr.appendChild(el('th', x)); });
-    h.appendChild(hr); t.appendChild(h);
-    var tb = el('tbody');
-    list.forEach(function (u) {
-      var tr = el('tr'), c1 = el('td', u.username);
-      if (u.is_admin) c1.appendChild(el('span', 'admin', 'tag'));
-      if (!u.approved) c1.appendChild(el('span', 'czeka', 'tag wait'));
-      tr.appendChild(c1);
-      tr.appendChild(el('td', u.steam_id || '-'));
-      tr.appendChild(el('td', String(u.player_level)));
-      tr.appendChild(el('td', String(u.items)));
-      tr.appendChild(el('td', new Date(u.created_at).toLocaleString('pl-PL')));
-      var td = el('td');
-      function btn(label, action, bad) {
-        var b = el('button', label, 'act' + (bad ? ' bad' : ''));
-        b.type = 'button';
-        b.addEventListener('click', function () {
-          if (action === 'delete' && !confirm('Usunąć konto ' + u.username + '?')) return;
-          if (action === 'clear_inventory' && !confirm('Wyczyścić cały ekwipunek ' + u.username + '?')) return;
-          api('user-action', 'POST', { id: u.id, action: action }).then(loadBaza).catch(function (e) { alert(e.message); });
-        });
-        td.appendChild(b);
-      }
-      if (!u.approved) btn('Zatwierdź', 'approve');
-      if (u.approved) {
-        var vb = el('button', 'Ekwipunek', 'act');
-        vb.type = 'button';
-        vb.addEventListener('click', function () {
-          api('users?id=' + u.id).then(function (d) {
-            $('inv-title').textContent = 'Ekwipunek: ' + d.username + ' (' + d.inventory.length + ')';
-            $('inv-pre').textContent = JSON.stringify(d.inventory, null, 1) || '[]';
-            $('inv-box').hidden = false;
-            $('inv-box').scrollIntoView();
-          }).catch(function (e) { alert(e.message); });
-        });
-        td.appendChild(vb);
-        if (u.items > 0) btn('Wyczyść ekw.', 'clear_inventory', true);
-      }
-      if (u.username !== me.username) {
-        if (u.approved && !u.is_admin) btn('Nadaj admina', 'make_admin');
-        if (u.is_admin) btn('Zabierz admina', 'remove_admin');
-        btn(u.approved ? 'Usuń' : 'Odrzuć', 'delete', true);
-      }
-      tr.appendChild(td); tb.appendChild(tr);
-    });
-    t.appendChild(tb);
-    return t;
-  }
-
-  function loadBaza() {
-    var gate = $('baza-gate'), adm = $('baza-admin');
-    $('inv-box').hidden = true;
-    if (!me || !me.is_admin) {
-      gate.hidden = false; adm.hidden = true;
-      var g = $('baza-gate-msg');
-      g.textContent = '';
-      if (!me) {
-        g.appendChild(document.createTextNode('Zarządzanie bazą jest dla administratora. '));
-        var a = el('a', 'Zaloguj się'); a.href = '#login'; g.appendChild(a); g.appendChild(document.createTextNode('.'));
-      } else {
-        g.textContent = 'Brak uprawnień - ta zakładka jest tylko dla administratora.';
-      }
-      return;
-    }
-    gate.hidden = true; adm.hidden = false;
-    api('users').then(function (d) {
-      var pend = d.users.filter(function (u) { return !u.approved; });
-      $('pending').textContent = ''; $('pending').appendChild(usersTable(pend));
-      $('all').textContent = ''; $('all').appendChild(usersTable(d.users.filter(function (u) { return u.approved; })));
-    }).catch(function (e) { $('all').textContent = e.message; });
-  }
-
-  // ----- formularze -----
-  function busy(form, on) { form.querySelector('button[type=submit]').disabled = on; }
-
-  $('f-login').addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var f = ev.target; busy(f, true); msg('m-login', '');
-    api('login', 'POST', { username: $('l-user').value, password: $('l-pass').value }).then(function (d) {
-      me = d.user; $('l-pass').value = ''; location.hash = '#konto'; applyUser();
-    }).catch(function (e) { msg('m-login', e.message); }).then(function () { busy(f, false); });
-  });
-
-  $('f-reg').addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var f = ev.target; msg('m-reg', '');
-    if ($('r-pass').value !== $('r-pass2').value) { msg('m-reg', 'Hasła nie są takie same'); return; }
-    busy(f, true);
-    api('register', 'POST', { username: $('r-user').value, password: $('r-pass').value }).then(function (d) {
-      msg('m-reg', d.message, true); f.reset();
-    }).catch(function (e) { msg('m-reg', e.message); }).then(function () { busy(f, false); });
-  });
-
-  $('nav-logout').addEventListener('click', function () {
-    api('logout', 'POST', {}).then(function () { me = null; location.hash = '#start'; applyUser(); });
-  });
 
   window.addEventListener('hashchange', view);
-  api('me').then(function (d) { me = d.user; }).catch(function () {}).then(applyUser);
+  api('me').then(function (d) { me = d.user; }).catch(function () {}).then(function () { side(); view(); });
 })();
 </script>
 </body>
