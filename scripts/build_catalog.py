@@ -16,7 +16,8 @@ def ids(name):  # items_game ma powtorzone sekcje najwyzszego poziomu - bierzemy
 G_ITEMS, G_STICK, G_MUSIC, G_KEYCH, G_PAINT = ids('items'), ids('sticker_kits'), ids('music_definitions'), ids('keychain_definitions'), ids('paint_kits')
 
 kt = open(os.path.join(ROOT, 'source', 'code', 'launcher', 'kit_texts.py'), encoding='utf-8').read()
-KIT_ID = int(re.search(r'^KIT_ID\s*=\s*(\d+)', kt, re.M).group(1)); KIT_TITLE = re.search(r'^TITLE\s*=\s*"([^"]+)"', kt, re.M).group(1)
+sys.path.insert(0, os.path.join(ROOT, 'source', 'code', 'launcher')); import kit_texts
+MY_KITS = [(k['id'], k['title']) for k in kit_texts.KITS]   # wlasne music kity
 
 def rar(s):
     s = re.sub(r'^rarity_|_(weapon|character)$', '', s or '')
@@ -80,7 +81,7 @@ def fill(key, name, deff, field, valid, defkey='def_index', prefix=None):
 fill('stickers', 'stickers', 1209, 'sticker_id', G_STICK)
 fill('patches', 'patches', 4609, 'sticker_id', G_STICK)
 fill('music', 'music_kits', 1314, 'music_id', G_MUSIC)
-lists['music']['rows'].insert(0, [KIT_ID, KIT_TITLE + ' (newCS2)', 5])
+for _i, _t in MY_KITS: lists['music']['rows'].insert(0, [_i, _t + ' (newCS2)', 5])
 fill('keychains', 'keychains', 1355, 'keychain_id', G_KEYCH)
 fill('agents', 'agents', None, None, G_ITEMS)
 fill('keys', 'keys', None, None, G_ITEMS)
