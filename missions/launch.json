@@ -1,0 +1,8 @@
+{
+  "key": "launch",
+  "title": "Uruchom newCS2",
+  "desc": "Uruchom serwer GC newCS2 i zaloguj się w nim swoim kontem.",
+  "reward": 20,
+  "event": "gc_login",
+  "repeat": "none"
+}

@@ -255,7 +255,7 @@
     }, 'dl'), ms]));
   }
   function adminBar(m, cur) {
-    m.appendChild(h('div', { class: 'subnav' }, [['admin', 'Konta'], ['admin-dodaj', 'Dodaj przedmiot']].map(function (x) {
+    m.appendChild(h('div', { class: 'subnav' }, [['admin', 'Konta'], ['admin-dodaj', 'Dodaj przedmiot'], ['admin-misje', 'Misje']].map(function (x) {
       return h('a', { href: '#' + x[0], text: x[1], class: x[0] === cur ? 'on' : '' });
     })));
   }
@@ -272,7 +272,8 @@
     { id: 'operacja', label: 'Operacja', auth: true, render: pOperacja },
     { id: 'profil', label: 'Profil', auth: true, render: pProfil },
     { id: 'admin', label: 'ADMIN', auth: true, admin: true, render: pAdmin },
-    { id: 'admin-dodaj', label: 'ADMIN', auth: true, admin: true, hidden: true, render: pAdminDodaj }
+    { id: 'admin-dodaj', label: 'ADMIN', auth: true, admin: true, hidden: true, render: pAdminDodaj },
+    { id: 'admin-misje', label: 'ADMIN', auth: true, admin: true, hidden: true, render: pAdminMisje }
   ];
 
   function pGlowny(m) {
@@ -290,12 +291,31 @@
   }
   function row(a, b) { return h('tr', null, [h('th', a), h('td', String(b))]); }
 
+  var MODE_PL = { premier: 'Premier', competitive: 'Competitive', wingman: 'Wingman', casual: 'Casual', deathmatch: 'Deathmatch', other: 'Inne' };
+  var SOURCE_PL = { bots: 'Z botami', matchmaking: 'Matchmaking' };
   function pRangi(m) {
-    api('ranks').then(function (d) {
-      m.appendChild(box('Premier', [h('p', null, [h('b', d.premier_rating ? String(d.premier_rating) : 'Brak ratingu'), ' — rating Premier']), h('p', { class: 'meta', text: 'Rangi są tylko do odczytu: aktualizuje je serwer.' })]));
-      var rows = Object.keys(d.competitive).map(function (k) { return h('tr', null, [h('td', k), h('td', RANKS[d.competitive[k]] || 'Brak rangi')]); });
-      m.appendChild(box('Competitive (rangi na mapach)', [h('table', null, [h('thead', null, [h('tr', null, [h('th', 'Mapa'), h('th', 'Ranga')])]), h('tbody', null, rows)])]));
-      m.appendChild(box('Wingman', [h('p', null, ['Wygrane: ', h('b', String(d.wingman_wins))])]));
+    Promise.all([api('ranks'), api('stats')]).then(function (r) {
+      var d = r[0], st = r[1];
+      var ranked = (d.ranked_sources || []).map(function (x) { return SOURCE_PL[x] || x; }).join(', ');
+      m.appendChild(box('Premier', [h('p', null, [h('b', d.premier_rating ? String(d.premier_rating) : 'Brak ratingu'), ' — rating Premier']), h('p', null, ['Wygrane: ', h('b', String(d.premier_wins))]),
+        h('p', { class: 'meta', text: 'Rangi są tylko do odczytu: liczy je panel z meczów zgłaszanych przez serwer GC. Na rangi wpływają mecze: ' + ranked + '. Gry z botami zasilają tylko statystyki.' })]));
+      var rows = Object.keys(d.competitive).map(function (k) {
+        var pts = d.competitive_points[k] || 0;
+        return h('tr', null, [h('td', k), h('td', RANKS[d.competitive[k]] || 'Brak rangi'), h('td', { class: 'meta', text: pts ? pts + ' pkt' : '' }), h('td', String(d.competitive_wins[k] || 0))]);
+      });
+      m.appendChild(box('Competitive (rangi na mapach)', [h('table', null, [h('thead', null, [h('tr', null, [h('th', 'Mapa'), h('th', 'Ranga'), h('th', 'Punkty'), h('th', 'Wygrane')])]), h('tbody', null, rows)])]));
+      m.appendChild(box('Wingman', [h('p', null, ['Ranga: ', h('b', RANKS[d.wingman_rank] || 'Brak rangi'), d.wingman_points ? ' (' + d.wingman_points + ' pkt)' : '']), h('p', null, ['Wygrane: ', h('b', String(d.wingman_wins))])]));
+      ['bots', 'matchmaking'].forEach(function (src) {
+        var by = {}; st.stats.forEach(function (x) { if (x.source === src) by[x.mode] = x; });
+        var trs = Object.keys(MODE_PL).map(function (md) {
+          var x = by[md] || { matches: 0, wins: 0, losses: 0, draws: 0, kills: 0, deaths: 0, assists: 0, mvps: 0 };
+          var kd = x.deaths ? (x.kills / x.deaths).toFixed(2) : (x.kills ? String(x.kills) : '-');
+          return h('tr', null, [h('td', MODE_PL[md]), h('td', String(x.matches)), h('td', x.wins + ' / ' + x.losses + ' / ' + x.draws), h('td', x.kills + ' / ' + x.deaths + ' (' + kd + ')'), h('td', String(x.assists)), h('td', String(x.mvps))]);
+        });
+        m.appendChild(box('Statystyki: ' + SOURCE_PL[src], [h('table', null, [h('thead', null, [h('tr', null, ['Tryb', 'Mecze', 'W / P / R', 'Zab. / zgony (K/D)', 'Asysty', 'MVP'].map(function (t) { return h('th', t); }))]), h('tbody', null, trs)])]));
+      });
+      if (st.recent.length) m.appendChild(box('Ostatnie mecze', [h('table', null, [h('thead', null, [h('tr', null, ['Kiedy', 'Źródło', 'Tryb', 'Mapa', 'Wynik', 'Z/Zg/A', 'Rundy'].map(function (t) { return h('th', t); }))]),
+        h('tbody', null, st.recent.map(function (x) { return h('tr', null, [h('td', when(x.created_at)), h('td', SOURCE_PL[x.source] || x.source), h('td', MODE_PL[x.mode] || x.mode), h('td', x.map), h('td', { win: 'wygrana', loss: 'porażka', draw: 'remis' }[x.result]), h('td', x.kills + '/' + x.deaths + '/' + x.assists), h('td', x.rounds_won + ':' + x.rounds_lost)]); }))])]));
     }).catch(fail);
   }
 
@@ -353,14 +373,106 @@
     load();
   }
 
+  function repeatLabel(r) {
+    return { none: '', hourly: 'co godzinę', daily: 'codziennie', weekly: 'co tydzień', monthly: 'co miesiąc' }[r] || (r.indexOf('every:') === 0 ? 'co ' + r.slice(6) + ' h' : r);
+  }
+  function missionTags(x) {
+    var t = [];
+    if (x.repeat !== 'none') t.push(h('span', { class: 'tag', text: 'odnawialna: ' + repeatLabel(x.repeat) }));
+    if (x.starts_at && x.status === 'upcoming') t.push(h('span', { class: 'tag wait', text: 'od ' + when(x.starts_at) }));
+    if (x.ends_at) t.push(h('span', { class: 'tag wait', text: (x.status === 'ended' ? 'zakończona ' : 'do ') + when(x.ends_at) }));
+    if (x.filter) {
+      var f = [];
+      if (x.filter.source !== 'any') f.push(SOURCE_PL[x.filter.source]);
+      if (x.filter.mode !== 'any') f.push(MODE_PL[x.filter.mode]);
+      if (x.filter.result !== 'any') f.push({ win: 'wygrana', loss: 'porażka', draw: 'remis' }[x.filter.result]);
+      if (x.filter.map !== 'any') f.push(x.filter.map);
+      if (f.length) t.push(h('span', { class: 'tag', text: f.join(' · ') }));
+    }
+    if (x.status === 'disabled') t.push(h('span', { class: 'tag wait', text: 'wyłączona' }));
+    return t;
+  }
   function pMisje(m) {
     api('missions').then(function (d) {
-      m.appendChild(box('Misje', [h('p', { class: 'meta', text: 'Nagrody w monetach (docelowo także skiny i tokeny). Misje zalicza serwer GC automatycznie.' }),
-        h('table', null, [h('thead', null, [h('tr', null, [h('th', 'Misja'), h('th', 'Nagroda'), h('th', 'Status')])]), h('tbody', null, d.missions.map(function (x) {
-          return h('tr', null, [h('td', null, [h('b', x.title), h('div', { class: 'meta', text: x.desc })]), h('td', null, [coins(x.reward)]),
-            h('td', null, [x.done ? h('span', { class: 'tag', text: 'ukończona ' + when(x.completed_at) }) : h('span', { class: 'tag wait', text: 'do zrobienia' })])]);
+      var STAT_PL = { count: 'mecze', wins: 'wygrane', kills: 'zabójstwa', assists: 'asysty', mvps: 'MVP', score: 'punkty' };
+      m.appendChild(box('Misje', [h('p', { class: 'meta', text: 'Nagrody w monetach. Misje zalicza serwer GC automatycznie (logowanie, zakończone mecze). Misje odnawialne zerują postęp na początku okresu (czas polski).' }),
+        h('table', null, [h('thead', null, [h('tr', null, [h('th', 'Misja'), h('th', 'Nagroda'), h('th', 'Postęp / status')])]), h('tbody', null, d.missions.map(function (x) {
+          var st;
+          if (x.status === 'ended') st = h('span', { class: 'tag wait', text: 'zakończona' });
+          else if (x.status === 'upcoming') st = h('span', { class: 'tag wait', text: 'wkrótce' });
+          else if (x.done) st = h('span', { class: 'tag', text: 'ukończona ' + when(x.completed_at) });
+          else st = h('span', { class: 'tag wait', text: x.progress + ' / ' + x.target + (x.target > 1 ? ' (' + STAT_PL[x.stat] + ')' : '') });
+          var kids = [st];
+          if (x.done && x.resets_at) kids.push(h('div', { class: 'meta', text: 'odnowi się: ' + when(x.resets_at) }));
+          else if (x.resets_at) kids.push(h('div', { class: 'meta', text: 'reset: ' + when(x.resets_at) }));
+          return h('tr', null, [h('td', null, [h('b', x.title), h('div', { class: 'meta', text: x.desc }), h('div', null, missionTags(x))]), h('td', null, [coins(x.reward)]), h('td', null, kids)]);
         }))])]));
     }).catch(fail);
+  }
+
+  // panel admina: misje (z folderu missions/ - tylko odczyt; dodane tutaj - w bazie)
+  function pAdminMisje(m) {
+    adminBar(m, 'admin-misje');
+    var msg = msgBox(), listBox = h('div');
+    function sel(opts, val) { var e = h('select'); opts.forEach(function (o) { e.appendChild(h('option', { value: o[0], text: o[1] })); }); e.value = val || opts[0][0]; return e; }
+    function inp(type, val, ph) { var e = h('input', { type: type, placeholder: ph || '' }); if (val !== undefined) e.value = val; return e; }
+    var f = {
+      title: inp('text', '', 'Nazwa misji'), key: inp('text', '', 'klucz_misji'), desc: inp('text', '', 'Opis'), reward: inp('number', '10'),
+      event: sel([['match', 'Zakończony mecz'], ['gc_login', 'Logowanie serwera GC'], ['manual', 'Tylko ręcznie']]),
+      source: sel([['any', 'dowolne źródło'], ['bots', 'z botami'], ['matchmaking', 'matchmaking']]),
+      mode: sel([['any', 'dowolny tryb'], ['premier', 'Premier'], ['competitive', 'Competitive'], ['wingman', 'Wingman'], ['casual', 'Casual'], ['deathmatch', 'Deathmatch']]),
+      result: sel([['any', 'dowolny wynik'], ['win', 'wygrana'], ['loss', 'porażka'], ['draw', 'remis']]),
+      map: inp('text', '', 'mapa np. de_dust2 (puste = dowolna)'),
+      stat: sel([['count', 'liczba meczów'], ['wins', 'wygrane'], ['kills', 'zabójstwa'], ['assists', 'asysty'], ['mvps', 'MVP'], ['score', 'punkty']]),
+      target: inp('number', '1'),
+      repeat: sel([['none', 'jednorazowa'], ['hourly', 'co godzinę'], ['daily', 'codziennie'], ['weekly', 'co tydzień'], ['monthly', 'co miesiąc'], ['every', 'co N godzin']]),
+      every: inp('number', '6'), starts: inp('datetime-local'), ends: inp('datetime-local'), enabled: h('input', { type: 'checkbox' })
+    };
+    f.enabled.checked = true;
+    f.title.addEventListener('input', function () { if (!f.key.dataset.touched) f.key.value = f.title.value.toLowerCase().replace(/[ąćęłńóśźż]/g, function (c) { return 'acelnoszz'['ąćęłńóśźż'.indexOf(c)]; }).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40); });
+    f.key.addEventListener('input', function () { f.key.dataset.touched = '1'; });
+    function toLocal(iso) { if (!iso) return ''; var d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); }
+    function fill(x) {
+      f.title.value = x.title; f.key.value = x.key; f.key.dataset.touched = '1'; f.desc.value = x.desc || ''; f.reward.value = x.reward; f.event.value = x.event;
+      f.source.value = x.filter.source; f.mode.value = x.filter.mode; f.result.value = x.filter.result; f.map.value = x.filter.map === 'any' ? '' : x.filter.map;
+      f.stat.value = x.stat; f.target.value = x.target;
+      if (x.repeat.indexOf('every:') === 0) { f.repeat.value = 'every'; f.every.value = x.repeat.slice(6); } else f.repeat.value = x.repeat;
+      f.starts.value = toLocal(x.starts_at); f.ends.value = toLocal(x.ends_at); f.enabled.checked = x.enabled !== false;
+      window.scrollTo(0, 0);
+    }
+    function collect() {
+      return { key: f.key.value, title: f.title.value, desc: f.desc.value, reward: Number(f.reward.value), event: f.event.value,
+        filter: { source: f.source.value, mode: f.mode.value, result: f.result.value, map: f.map.value.trim() || 'any' },
+        stat: f.stat.value, target: Number(f.target.value) || 1, repeat: f.repeat.value === 'every' ? 'every:' + Number(f.every.value) : f.repeat.value,
+        starts_at: f.starts.value ? new Date(f.starts.value).toISOString() : null, ends_at: f.ends.value ? new Date(f.ends.value).toISOString() : null, enabled: f.enabled.checked };
+    }
+    m.appendChild(box('Nowa / edytowana misja', [h('div', { class: 'form' }, [
+      field('Nazwa', f.title), field('Klucz (unikalny; ten sam klucz = edycja)', f.key), field('Opis', f.desc), field('Nagroda (monety)', f.reward),
+      field('Kiedy liczy się postęp', f.event), field('Źródło meczu', f.source), field('Tryb', f.mode), field('Wynik', f.result), field('Mapa', f.map),
+      field('Co liczymy', f.stat), field('Cel (ile uzbierać)', f.target), field('Powtarzanie', f.repeat), field('...ile godzin (dla „co N godzin”)', f.every),
+      field('Początek (opcjonalnie)', f.starts), field('Koniec (opcjonalnie)', f.ends), field('Włączona', f.enabled)]),
+      button('Zapisz misję', function () {
+        api('missions', 'POST', { action: 'create', mission: collect() }).then(function () { msg.show('Zapisano.', true); load(); }).catch(function (e) { msg.show(e.message); });
+      }, 'dl'), msg,
+      h('p', { class: 'meta', text: 'Misje wbudowane leżą w repozytorium, w folderze missions/ (jeden plik .json = jedna misja, opis pól w missions/_README.md). Te dodane tutaj trafiają do bazy.' })], 'warn'));
+    m.appendChild(box('Wszystkie misje', [listBox]));
+    function load() {
+      api('missions').then(function (d) {
+        listBox.textContent = '';
+        listBox.appendChild(h('table', null, [h('thead', null, [h('tr', null, ['Misja', 'Źródło', 'Akcje'].map(function (t) { return h('th', t); }))]),
+          h('tbody', null, d.missions.map(function (x) {
+            var acts = h('td');
+            if (x.source === 'admin') {
+              acts.appendChild(button('Edytuj', function () { fill(x); }));
+              acts.appendChild(button(x.enabled ? 'Wyłącz' : 'Włącz', function () { api('missions', 'POST', { action: 'toggle', key: x.key }).then(load).catch(fail); }));
+              acts.appendChild(button('Usuń', function () { if (confirm('Usunąć misję ' + x.title + ' (razem z postępem graczy)?')) api('missions', 'POST', { action: 'delete', key: x.key }).then(load).catch(fail); }, 'act bad'));
+            } else acts.appendChild(h('span', { class: 'meta', text: 'z pliku (tylko odczyt)' }));
+            return h('tr', null, [h('td', null, [h('b', x.title + ' '), h('span', { class: 'meta', text: '[' + x.key + '] ' }), h('div', { class: 'meta', text: x.desc }), h('div', null, missionTags(x))]),
+              h('td', x.source === 'admin' ? 'baza' : 'plik'), acts]);
+          }))]));
+      }).catch(fail);
+    }
+    load();
   }
 
   function pSklep(m) {
@@ -510,7 +622,7 @@
   var NEWS = [
     { date: '2026-12-19', title: 'Nowy music kit: Kali, California',
       body: ['Do newCS2 dołączył drugi własny zestaw utworów: „Kali, California” - z własną okładką, podglądem 3D i kompletem muzyki (menu, rundy, bomba, hymn MVP).',
-             'Pojawia się w ekwipunku w grze, a administrator może go dodać graczowi z panelu (ADMIN → Dodaj przedmiot → Zestawy utworów).']'],
+             'Pojawia się w ekwipunku w grze, a administrator może go dodać graczowi z panelu (ADMIN → Dodaj przedmiot → Zestawy utworów).'],
       images: ['/assets/news/kali-miniatura.png', '/assets/news/kali-okladka.jpg'] },
     { date: '2026-12-19', title: 'Test własnego intra i music kitu newCS2',
       body: ['Ruszyły testy dwóch rzeczy, których w CS2 normalnie nie ma:',
@@ -552,7 +664,7 @@
       nav.appendChild(h('a', { href: '#nowosci', text: 'Nowości', 'aria-current': id === 'nowosci' ? 'page' : null }));
       nav.appendChild(h('a', { href: '#login', text: 'Login', 'aria-current': id === 'login' ? 'page' : null }));
     }
-    shown.forEach(function (p) { var a = h('a', { href: '#' + p.id, text: p.label }); if (p.id === id || (p.id === 'admin' && id === 'admin-dodaj')) a.setAttribute('aria-current', 'page'); nav.appendChild(a); });
+    shown.forEach(function (p) { var a = h('a', { href: '#' + p.id, text: p.label }); if (p.id === id || (p.id === 'admin' && (id === 'admin-dodaj' || id === 'admin-misje'))) a.setAttribute('aria-current', 'page'); nav.appendChild(a); });
     if (me) nav.appendChild(h('button', { type: 'button', text: 'Wyloguj', on: { click: function () { api('logout', 'POST', {}).then(function () { me = null; side(); go('start'); view(); }); } } }));
     nav.appendChild(h('a', { class: 'home', href: 'https://newcs2.hoppe.org.pl', text: 'newcs2.hoppe.org.pl' }));
     var m = $('main'); m.textContent = '';

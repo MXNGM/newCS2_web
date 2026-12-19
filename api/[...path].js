@@ -2,6 +2,7 @@
 // Handler = plik w lib/handlers/<nazwa>.js, wołany jako /api/<nazwa>. Wymienione jawnie, żeby Vercel dołączył pliki do funkcji.
 const handlers = {
   'gc-inventory': require('../lib/handlers/gc-inventory'),
+  'gc-match': require('../lib/handlers/gc-match'),
   'gc-login': require('../lib/handlers/gc-login'),
   'gc-mission': require('../lib/handlers/gc-mission'),
   'gc-profile': require('../lib/handlers/gc-profile'),
@@ -14,6 +15,7 @@ const handlers = {
   profile: require('../lib/handlers/profile'),
   ranks: require('../lib/handlers/ranks'),
   register: require('../lib/handlers/register'),
+  stats: require('../lib/handlers/stats'),
   shop: require('../lib/handlers/shop'),
   'user-action': require('../lib/handlers/user-action'),
   users: require('../lib/handlers/users'),

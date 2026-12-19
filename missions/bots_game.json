@@ -1,0 +1,11 @@
+{
+  "key": "bots_game",
+  "title": "Rozegraj 1 grę z botami",
+  "desc": "Dokończ jedną grę z botami.",
+  "reward": 30,
+  "event": "match",
+  "filter": { "source": "bots" },
+  "stat": "count",
+  "target": 1,
+  "repeat": "none"
+}
