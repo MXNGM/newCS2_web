@@ -120,3 +120,20 @@ td .act.bad:hover { border-color: #c0392b; color: #c0392b; }
 .form h2 { margin: 0; }
 .form label input[type=checkbox] { width: auto; }
 hr { border: 0; border-top: 1px dashed #bbb; margin: 12px 0; }
+
+/* wybierak przedmiotow (admin) */
+.tabs { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
+.tab { padding: 5px 12px; font: bold 12px Verdana, sans-serif; cursor: pointer; background: linear-gradient(#fdfdfd, #dadada); border: 1px solid #aaa; border-radius: 3px; }
+.tab.on { background: linear-gradient(#ffb04a, #e8890c); color: #fff; border-color: #c97308; }
+.psearch { width: 100%; padding: 5px 7px; margin-bottom: 8px; font: 13px Verdana, sans-serif; border: 1px solid #b4b4b4; border-radius: 3px; box-sizing: border-box; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; max-height: 340px; overflow: auto; padding: 2px; }
+.tile { text-align: left; padding: 6px 8px; cursor: pointer; background: #fff; border: 1px solid #cfcfcf; border-left: 4px solid #9a9a9a; border-radius: 3px; font: 12px Verdana, sans-serif; }
+.tile b { display: block; } .tile span { font-size: 10px; color: #666; }
+.tile:hover { background: #fff6e8; } .tile.sel { background: #ffe9c4; outline: 2px solid #e8890c; }
+.psum { margin: 8px 0; font-weight: bold; }
+.row3 { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
+.subnav { margin-bottom: 10px; display: flex; gap: 4px; }
+.subnav a { padding: 5px 14px; font-weight: bold; font-size: 12px; background: linear-gradient(#fdfdfd, #dadada); border: 1px solid #aaa; border-radius: 3px; color: #333; text-decoration: none; }
+.subnav a.on { background: linear-gradient(#ffb04a, #e8890c); color: #fff; border-color: #c97308; }
+.box h2 .plus { float: right; width: 24px; height: 24px; line-height: 20px; padding: 0; font: bold 18px Verdana, sans-serif; cursor: pointer; color: #fff; background: linear-gradient(#7fd04f, #4a9c27); border: 1px solid #3a7d1c; border-radius: 50%; }
+.box h2 .plus:hover { background: linear-gradient(#92e062, #56ab2f); }

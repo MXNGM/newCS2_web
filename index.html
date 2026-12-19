@@ -101,32 +101,109 @@
   }
   function coins(n) { return h('span', { class: 'coin', text: n + ' monet' }); }
 
-  // formularz przedmiotu (admin): zwraca {el, get()}
+  // ---------- wybierak przedmiotu (admin): kafelki zamiast wpisywania ----------
+  var catalogP = null;
+  function catalog() { return catalogP || (catalogP = fetch('/assets/catalog.json').then(function (r) { return r.json(); })); }
+  var KINDS = [['weapon', 'Skin do broni'], ['knife', 'Nóż'], ['glove', 'Rękawice'], ['crate', 'Skrzynka']];
+  var RAR_CLR = ['', '#b0c3d9', '#5e98d9', '#4b69ff', '#8847ff', '#d32ce6', '#eb4b4b', '#e4ae39'];
+
+  // zwraca {el, get()}; get() rzuca Error, gdy nic nie wybrano
   function itemForm() {
-    var f = {
-      name: h('input', { maxlength: 80, placeholder: 'np. AK-47 | Redline' }),
-      def: h('input', { type: 'number', min: 1, list: 'weapons-dl', placeholder: 'def_index, np. 7' }),
-      paint: h('input', { type: 'number', min: 0, placeholder: 'paint_index (puste = bez skina)' }),
-      wear: h('input', { type: 'number', min: 0, max: 1, step: '0.0001', value: '0.07' }),
-      seed: h('input', { type: 'number', min: 0, max: 1000, value: '1' }),
-      rar: h('select', null, [1, 2, 3, 4, 5, 6, 7].map(function (i) { return h('option', { value: i, text: i + ' - ' + RARITY[i] }); })),
-      st: h('input', { type: 'checkbox' })
-    };
-    f.rar.value = '4';
-    if (!$('weapons-dl')) { var dl = h('datalist', { id: 'weapons-dl' }); Object.keys(WEAPONS).forEach(function (k) { dl.appendChild(h('option', { value: k, label: WEAPONS[k] })); }); document.body.appendChild(dl); }
-    var el = h('div', { class: 'form' }, [
-      field('Nazwa (do wyświetlania)', f.name), field('def_index (broń/nóż; lista podpowiada numery)', f.def),
-      field('paint_index (skin)', f.paint), field('Float (zużycie 0-1)', f.wear), field('Seed (wzór)', f.seed),
-      field('Rzadkość', f.rar), h('label', null, [f.st, ' StatTrak'])
-    ]);
-    return {
-      el: el,
-      get: function () {
-        var it = { name: f.name.value, def_index: Number(f.def.value), rarity: Number(f.rar.value), stat_trak: f.st.checked };
-        if (f.paint.value !== '') { it.paint_index = Number(f.paint.value); it.paint_wear = Number(f.wear.value); it.paint_seed = Number(f.seed.value); }
-        return it;
+    var st = { kind: 'weapon', weapon: null, skin: null, vanilla: false, crate: null, q: '' };
+    var cat = null;
+    var el = h('div', { class: 'picker' });
+    var tabs = h('div', { class: 'tabs' }), search = h('input', { placeholder: 'Szukaj...', class: 'psearch' });
+    var body = h('div'), opts = h('div', { class: 'form' });
+    var wear = h('input', { type: 'number', min: 0, max: 1, step: '0.0001', value: '0.07' }), seed = h('input', { type: 'number', min: 0, max: 1000, value: '1' }), stk = h('input', { type: 'checkbox' });
+    var summary = h('p', { class: 'psum' });
+    search.addEventListener('input', function () { st.q = search.value.toLowerCase(); draw(); });
+    wear.addEventListener('input', sum); seed.addEventListener('input', sum); stk.addEventListener('change', sum);
+    el.appendChild(tabs); el.appendChild(search); el.appendChild(body); el.appendChild(summary); el.appendChild(opts);
+    opts.appendChild(h('div', { class: 'row3' }, [field('Float (zużycie)', wear), field('Seed (wzór)', seed), h('div', null, [h('label', 'StatTrak'), stk])]));
+
+    function tile(label, sub, rar, sel, fn) {
+      var t = h('button', { type: 'button', class: 'tile' + (sel ? ' sel' : ''), style: 'border-left-color:' + (RAR_CLR[rar] || '#9a9a9a') }, [h('b', label), sub ? h('span', { text: sub }) : null]);
+      t.addEventListener('click', fn); return t;
+    }
+    function match(s) { return !st.q || s.toLowerCase().indexOf(st.q) >= 0; }
+    function setKind(k) { st.kind = k; st.weapon = st.skin = st.crate = null; st.vanilla = false; search.value = ''; st.q = ''; draw(); }
+    function weaponsFor() {
+      return cat.weapons.filter(function (w) { return st.kind === 'knife' ? w[2] === 'noze' : st.kind === 'glove' ? w[2] === 'rekawice' : (w[2] !== 'noze' && w[2] !== 'rekawice'); });
+    }
+    function draw() {
+      tabs.textContent = '';
+      KINDS.forEach(function (k) { var b = h('button', { type: 'button', class: 'tab' + (st.kind === k[0] ? ' on' : ''), text: k[1] }); b.addEventListener('click', function () { setKind(k[0]); }); tabs.appendChild(b); });
+      body.textContent = '';
+      if (!cat) { body.appendChild(h('p', { class: 'meta', text: 'Ładuję katalog...' })); return; }
+      if (st.kind === 'crate') {
+        var cl = cat.crates.filter(function (c) { return match(c[1]); });
+        body.appendChild(h('div', { class: 'tiles' }, cl.map(function (c) { return tile(c[1], c[2] + ' #' + c[0], 1, st.crate === c, function () { st.crate = c; draw(); }); })));
+      } else if (!st.weapon) {
+        body.appendChild(h('p', { class: 'meta', text: '1. Wybierz ' + (st.kind === 'knife' ? 'nóż' : st.kind === 'glove' ? 'rękawice' : 'broń') + ':' }));
+        var wl = weaponsFor().filter(function (w) { return match(w[1]); });
+        body.appendChild(h('div', { class: 'tiles' }, wl.map(function (w) { return tile(w[1], w[2], 0, false, function () { st.weapon = w; st.skin = null; st.vanilla = false; search.value = ''; st.q = ''; draw(); }); })));
+      } else {
+        var back = button('← zmień: ' + st.weapon[1], function () { st.weapon = st.skin = null; st.vanilla = false; draw(); }, 'act');
+        body.appendChild(h('p', null, [back, h('span', { class: 'meta', text: '  2. Wybierz malowanie:' })]));
+        var sl = cat.skins.filter(function (s) { return s[0] === st.weapon[0] && match(s[2]); });
+        var ts = [];
+        if (st.kind !== 'glove') ts.push(tile('Bez malowania', st.kind === 'knife' ? 'zwykły nóż' : 'domyślna', st.kind === 'knife' ? 6 : 1, st.vanilla, function () { st.vanilla = true; st.skin = null; draw(); }));
+        sl.forEach(function (s) { ts.push(tile(s[2], (s[6] ? 'ST ' : '') + 'float ' + s[4] + '–' + s[5], s[3], st.skin === s, function () { st.skin = s; st.vanilla = false; wear.value = Math.min(Math.max(0.07, s[4]), s[5]); if (!s[6]) stk.checked = false; draw(); })); });
+        body.appendChild(h('div', { class: 'tiles' }, ts));
       }
-    };
+      sum();
+    }
+    function build() {
+      var star = st.kind === 'knife' || st.kind === 'glove' ? '★ ' : '';
+      if (st.kind === 'crate') { if (!st.crate) return null; return { name: st.crate[1], def_index: st.crate[0], rarity: 1 }; }
+      if (!st.weapon || (!st.skin && !st.vanilla)) return null;
+      var it = { def_index: st.weapon[0], rarity: st.kind === 'weapon' ? 1 : 6, quality: star ? 3 : 4, name: star + st.weapon[1] };
+      if (st.skin) {
+        it.name = star + st.weapon[1] + ' | ' + st.skin[2]; it.rarity = st.skin[3]; it.paint_index = st.skin[1];
+        it.paint_wear = Math.min(Math.max(Number(wear.value) || 0, st.skin[4]), st.skin[5]); it.paint_seed = Math.trunc(Number(seed.value) || 1);
+        if (stk.checked && st.skin[6]) it.stat_trak = true;
+      }
+      return it;
+    }
+    function sum() {
+      var it = build();
+      opts.hidden = !(st.kind !== 'crate' && st.skin); stk.disabled = !(st.skin && st.skin[6]);
+      summary.textContent = it ? 'Wybrano: ' + it.name + (it.stat_trak ? ' (StatTrak)' : '') : 'Nic nie wybrano.';
+    }
+    catalog().then(function (c) { cat = c; draw(); }).catch(function () { body.textContent = 'Nie udało się wczytać katalogu.'; });
+    draw();
+    return { el: el, get: function () { var it = build(); if (!it) throw new Error('Wybierz przedmiot z listy'); return it; } };
+  }
+  // pola oferty sklepowej: {el, body(item)}
+  function shopFields() {
+    var price = h('input', { type: 'number', min: 0, value: '100' }), lim = h('input', { type: 'number', min: 1, placeholder: 'puste = bez limitu' }),
+        end = h('input', { type: 'datetime-local' }), once = h('input', { type: 'checkbox' });
+    return { el: h('div', { class: 'form' }, [field('Cena (monety)', price), field('Limit sztuk', lim), field('Koniec oferty', end), h('label', null, [once, ' tylko raz na konto'])]),
+      body: function (item) { return { action: 'add', item: item, price: Number(price.value), supply_limit: lim.value, ends_at: end.value ? new Date(end.value).toISOString() : '', once_per_account: once.checked }; } };
+  }
+
+  // panel admina: dodaj przedmiot (graczowi albo do sklepu)
+  function pAdminDodaj(m) {
+    adminBar(m, 'admin-dodaj');
+    var sel = h('select'), form = itemForm(), mm = msgBox(), sf = shopFields(), ms = msgBox();
+    api('users').then(function (d) {
+      d.users.filter(function (u) { return u.approved; }).forEach(function (u) { sel.appendChild(h('option', { value: u.id, text: u.username + (u.username === me.username ? ' (ja)' : '') })); });
+      sel.value = String(me.id);
+    }).catch(fail);
+    m.appendChild(box('Wybierz przedmiot', [form.el], 'warn'));
+    m.appendChild(box('Dodaj do ekwipunku gracza', [h('div', { class: 'form' }, [field('Gracz', sel)]), button('Dodaj do ekwipunku', function () {
+      try { var it = form.get(); } catch (e) { return mm.show(e.message); }
+      api('user-action', 'POST', { id: Number(sel.value), action: 'add_item', item: it }).then(function () { mm.show('Dodano: ' + it.name, true); }).catch(function (e) { mm.show(e.message); });
+    }, 'dl'), mm]));
+    m.appendChild(box('Albo wystaw w sklepie', [sf.el, button('Dodaj do sklepu', function () {
+      try { var it = form.get(); } catch (e) { return ms.show(e.message); }
+      api('shop', 'POST', sf.body(it)).then(function () { ms.show('Dodano do sklepu: ' + it.name, true); }).catch(function (e) { ms.show(e.message); });
+    }, 'dl'), ms]));
+  }
+  function adminBar(m, cur) {
+    m.appendChild(h('div', { class: 'subnav' }, [['admin', 'Konta'], ['admin-dodaj', 'Dodaj przedmiot']].map(function (x) {
+      return h('a', { href: '#' + x[0], text: x[1], class: x[0] === cur ? 'on' : '' });
+    })));
   }
   function stripItem(it) { var c = {}; for (var k in it) if (k !== 'id' && k !== 'unacknowledged' && k !== 'equipped') c[k] = it[k]; return c; }
 
@@ -140,7 +217,8 @@
     { id: 'sklep', label: 'Sklep', auth: true, render: pSklep },
     { id: 'operacja', label: 'Operacja', auth: true, render: pOperacja },
     { id: 'profil', label: 'Profil', auth: true, render: pProfil },
-    { id: 'admin', label: 'ADMIN', auth: true, admin: true, render: pAdmin }
+    { id: 'admin', label: 'ADMIN', auth: true, admin: true, render: pAdmin },
+    { id: 'admin-dodaj', label: 'ADMIN', auth: true, admin: true, hidden: true, render: pAdminDodaj }
   ];
 
   function pGlowny(m) {
@@ -218,12 +296,6 @@
     var shopHolder = h('div');
     m.appendChild(box('Ekwipunek', [msg, wrap]));
     m.appendChild(shopHolder);
-    if (me.is_admin) {
-      var form = itemForm(), m3 = msgBox();
-      m.appendChild(box('Admin: dodaj przedmiot do swojego ekwipunku', [form.el, button('Dodaj przedmiot', function () {
-        api('user-action', 'POST', { id: me.id, action: 'add_item', item: form.get() }).then(function () { m3.show('Dodano.', true); load(); }).catch(function (e) { m3.show(e.message); });
-      }, 'dl'), m3], 'warn'));
-    }
     load();
   }
 
@@ -260,7 +332,22 @@
       }).catch(fail);
     }
     m.appendChild(box('Sklep', [msg, list]));
-    if (me.is_admin) m.appendChild(box('Admin', [h('p', { class: 'meta', text: 'Przedmiot do sklepu dodasz z panelu Ekwipunek (przycisk „Do sklepu” przy przedmiocie).' })], 'warn'));
+    if (me.is_admin) {
+      var holder = h('div'), open = false;
+      var plus = h('button', { type: 'button', class: 'plus', title: 'Dodaj przedmiot do sklepu', 'aria-label': 'Dodaj przedmiot do sklepu', text: '+' });
+      plus.addEventListener('click', function () {
+        open = !open; holder.textContent = '';
+        if (!open) { plus.textContent = '+'; return; }
+        plus.textContent = '−';
+        var form = itemForm(), sf = shopFields(), mm = msgBox();
+        holder.appendChild(box('Dodaj przedmiot do sklepu', [form.el, h('hr'), sf.el, button('Dodaj do sklepu', function () {
+          var it; try { it = form.get(); } catch (e) { return mm.show(e.message); }
+          api('shop', 'POST', sf.body(it)).then(function () { mm.show('Dodano do sklepu: ' + it.name, true); load(); }).catch(function (e) { mm.show(e.message); });
+        }, 'dl'), mm], 'warn'));
+      });
+      m.firstChild.querySelector('h2').appendChild(plus);
+      m.appendChild(holder);
+    }
     load();
   }
 
@@ -284,6 +371,7 @@
 
   function pAdmin(m) {
     var pend = h('div'), all = h('div'), detail = h('div');
+    adminBar(m, 'admin');
     function load() {
       api('users').then(function (d) {
         pend.textContent = ''; all.textContent = '';
@@ -324,7 +412,7 @@
         detail.appendChild(box('Ekwipunek: ' + d.username + ' (' + d.inventory.length + ')', [
           itemGrid(d.inventory, function (it) { return [button('Usuń', function () { api('user-action', 'POST', { id: u.id, action: 'remove_item', item_id: it.id }).then(function () { openInv(u); load(); }).catch(fail); }, 'act bad')]; }),
           h('hr'), h('b', 'Dodaj przedmiot'), form.el,
-          button('Dodaj przedmiot graczowi', function () { api('user-action', 'POST', { id: u.id, action: 'add_item', item: form.get() }).then(function () { openInv(u); load(); }).catch(function (e) { mm.show(e.message); }); }, 'dl'), mm,
+          button('Dodaj przedmiot graczowi', function () { var it; try { it = form.get(); } catch (e) { return mm.show(e.message); } api('user-action', 'POST', { id: u.id, action: 'add_item', item: it }).then(function () { openInv(u); load(); }).catch(function (e) { mm.show(e.message); }); }, 'dl'), mm,
           button('Wyczyść cały ekwipunek', function () { if (confirm('Wyczyścić ekwipunek ' + d.username + '?')) api('user-action', 'POST', { id: u.id, action: 'clear_inventory' }).then(function () { openInv(u); load(); }).catch(fail); }, 'act bad')
         ]));
         detail.scrollIntoView();
@@ -378,6 +466,7 @@
     var id = (location.hash || '').slice(1);
     var nav = $('nav'); nav.textContent = '';
     var tabs = me ? PANELS.filter(function (p) { return !p.admin || me.is_admin; }) : [];
+    var shown = tabs.filter(function (p) { return !p.hidden; });
     if (!id || (!me && id !== 'login' && id !== 'start')) id = me ? 'glowny' : 'start';
     if (me && (id === 'login' || id === 'start')) id = 'glowny';
     if (me && !tabs.some(function (p) { return p.id === id; })) id = 'glowny';
@@ -385,7 +474,7 @@
       nav.appendChild(h('a', { href: '#start', text: 'Start', 'aria-current': id === 'start' ? 'page' : null }));
       nav.appendChild(h('a', { href: '#login', text: 'Login', 'aria-current': id === 'login' ? 'page' : null }));
     }
-    tabs.forEach(function (p) { var a = h('a', { href: '#' + p.id, text: p.label }); if (p.id === id) a.setAttribute('aria-current', 'page'); nav.appendChild(a); });
+    shown.forEach(function (p) { var a = h('a', { href: '#' + p.id, text: p.label }); if (p.id === id || (p.id === 'admin' && id === 'admin-dodaj')) a.setAttribute('aria-current', 'page'); nav.appendChild(a); });
     if (me) nav.appendChild(h('button', { type: 'button', text: 'Wyloguj', on: { click: function () { api('logout', 'POST', {}).then(function () { me = null; side(); go('start'); view(); }); } } }));
     nav.appendChild(h('a', { class: 'home', href: 'https://newcs2.hoppe.org.pl', text: 'newcs2.hoppe.org.pl' }));
     var m = $('main'); m.textContent = '';
