@@ -3,16 +3,267 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>newCS2</title>
-  <style>
-    html, body { height: 100%; margin: 0; }
-    body {
-      display: flex; align-items: center; justify-content: center;
-      background: #0e0e12; color: #fff;
-      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      font-size: 4rem; font-weight: 700; letter-spacing: .1em;
-    }
-  </style>
+  <meta name="theme-color" content="#2f3541">
+  <meta name="description" content="newCS2 - prywatny serwer Counter-Strike 2 od HHS Dev. Panel zarządzania kontami.">
+  <title>newCS2 - panel</title>
+  <link rel="stylesheet" href="/styles/newcs2.css">
 </head>
-<body>TBD</body>
+<body>
+<div id="page">
+  <header class="top">
+    <div>
+      <h1>new<span>CS2</span></h1>
+      <p>prywatny serwer Counter-Strike 2 &middot; made by HHS Dev</p>
+    </div>
+  </header>
+
+  <nav class="nav" aria-label="Menu główne">
+    <a href="#start" data-nav="start">Start</a>
+    <a href="#login" data-nav="login" id="nav-login">Logowanie</a>
+    <a href="#konto" data-nav="konto" id="nav-konto" hidden>Moje konto</a>
+    <a href="#admin" data-nav="admin" id="nav-admin" hidden>Administracja</a>
+    <button type="button" id="nav-logout" hidden>Wyloguj</button>
+    <a class="home" href="https://newcs2.hoppe.org.pl">newcs2.hoppe.org.pl</a>
+  </nav>
+
+  <div class="cols">
+    <main>
+      <section data-view="start">
+        <div class="box">
+          <h2>Czym jest newCS2?</h2>
+          <div class="in">
+            <p><b>newCS2</b> to prywatny serwer Counter-Strike 2. Podmienia pliki gry, którą już masz, tylko na czas uruchomienia &mdash; po zamknięciu wszystko wraca do normy.</p>
+            <p>Docelowo: customowy matchmaking, rangi, operacje, skiny, postacie i music kity, skrzynki do wygrania oraz integracja z tym panelem.</p>
+          </div>
+        </div>
+        <div class="box">
+          <h2>Panel</h2>
+          <div class="in">
+            <p>Zaloguj się albo załóż konto. Nowe konta musi zatwierdzić administrator.</p>
+          </div>
+        </div>
+      </section>
+
+      <section data-view="login" hidden>
+        <div class="two">
+          <div class="box">
+            <h2>Logowanie</h2>
+            <div class="in">
+              <form class="form" id="f-login" autocomplete="on">
+                <label for="l-user">Login</label>
+                <input id="l-user" name="username" autocomplete="username" required maxlength="32">
+                <label for="l-pass">Hasło</label>
+                <input id="l-pass" name="password" type="password" autocomplete="current-password" required maxlength="128">
+                <button type="submit">Zaloguj</button>
+                <div class="msg" id="m-login" role="status" hidden></div>
+              </form>
+            </div>
+          </div>
+          <div class="box">
+            <h2>Załóż konto</h2>
+            <div class="in">
+              <form class="form" id="f-reg" autocomplete="on">
+                <label for="r-user">Login</label>
+                <input id="r-user" name="username" autocomplete="username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+">
+                <label for="r-pass">Hasło (min. 8 znaków)</label>
+                <input id="r-pass" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+                <label for="r-pass2">Powtórz hasło</label>
+                <input id="r-pass2" type="password" autocomplete="new-password" required minlength="8" maxlength="128">
+                <button type="submit">Utwórz konto</button>
+                <div class="msg" id="m-reg" role="status" hidden></div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section data-view="konto" hidden>
+        <div class="box">
+          <h2>Moje konto</h2>
+          <div class="in" id="konto-body"></div>
+        </div>
+      </section>
+
+      <section data-view="admin" hidden>
+        <div class="box warn">
+          <h2>Konta czekające na zatwierdzenie</h2>
+          <div class="in"><div id="pending"></div></div>
+        </div>
+        <div class="box">
+          <h2>Wszystkie konta</h2>
+          <div class="in"><div id="all"></div></div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <div class="box">
+        <h2>Status</h2>
+        <div class="in" id="side-status">Nie jesteś zalogowany.</div>
+      </div>
+      <div class="box">
+        <h2>Docelowo</h2>
+        <div class="in">
+          <ul>
+            <li>customowy matchmaking</li>
+            <li>customowe rangi</li>
+            <li>customowe operacje</li>
+            <li>skiny, postacie, music kity</li>
+            <li>wygrywanie skrzynek</li>
+            <li>integracja z panelem</li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="end">newCS2 &middot; HHS Development &middot; <a href="https://newcs2.hoppe.org.pl">newcs2.hoppe.org.pl</a></footer>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var me = null;
+
+  function api(path, method, body) {
+    var opt = { method: method || 'GET', credentials: 'same-origin', headers: {} };
+    if (body) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch('/api/' + path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) { var e = new Error(d.error || 'Błąd'); e.status = r.status; throw e; }
+        return d;
+      });
+    });
+  }
+
+  function el(tag, text, cls) {
+    var e = document.createElement(tag);
+    if (text != null) e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+
+  function msg(id, text, ok) {
+    var m = $(id);
+    m.hidden = !text;
+    m.textContent = text || '';
+    m.className = 'msg ' + (ok ? 'ok' : 'err');
+  }
+
+  // ----- widoki -----
+  function view() {
+    var v = (location.hash || '#start').slice(1);
+    if (['start', 'login', 'konto', 'admin'].indexOf(v) < 0) v = 'start';
+    if (v === 'login' && me) v = 'konto';
+    if ((v === 'konto' || v === 'admin') && !me) v = 'login';
+    if (v === 'admin' && !me.is_admin) v = 'konto';
+    document.querySelectorAll('[data-view]').forEach(function (s) { s.hidden = s.getAttribute('data-view') !== v; });
+    document.querySelectorAll('[data-nav]').forEach(function (a) {
+      if (a.getAttribute('data-nav') === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    if (v === 'konto') renderAccount();
+    if (v === 'admin') loadUsers();
+  }
+
+  function applyUser() {
+    $('nav-login').hidden = !!me;
+    $('nav-konto').hidden = !me;
+    $('nav-admin').hidden = !(me && me.is_admin);
+    $('nav-logout').hidden = !me;
+    var s = $('side-status');
+    s.textContent = '';
+    if (me) {
+      s.appendChild(document.createTextNode('Zalogowany jako '));
+      s.appendChild(el('b', me.username));
+      if (me.is_admin) s.appendChild(el('span', 'admin', 'tag'));
+    } else {
+      s.textContent = 'Nie jesteś zalogowany.';
+    }
+    view();
+  }
+
+  function renderAccount() {
+    var b = $('konto-body');
+    b.textContent = '';
+    var p = el('p');
+    p.appendChild(document.createTextNode('Login: '));
+    p.appendChild(el('b', me.username));
+    b.appendChild(p);
+    b.appendChild(el('p', me.is_admin ? 'Typ konta: administrator.' : 'Typ konta: zwykłe, zatwierdzone.'));
+    b.appendChild(el('p', 'Tu pojawią się Twoje dane z newCS2 (ekwipunek, ranga).', 'meta'));
+  }
+
+  // ----- admin -----
+  function usersTable(list, withApprove) {
+    if (!list.length) return el('p', 'Brak.', 'meta');
+    var t = el('table'), h = el('thead'), hr = el('tr');
+    ['Login', 'Utworzono', 'Akcje'].forEach(function (x) { hr.appendChild(el('th', x)); });
+    h.appendChild(hr); t.appendChild(h);
+    var tb = el('tbody');
+    list.forEach(function (u) {
+      var tr = el('tr'), c1 = el('td', u.username);
+      if (u.is_admin) c1.appendChild(el('span', 'admin', 'tag'));
+      if (!u.approved) c1.appendChild(el('span', 'czeka', 'tag wait'));
+      tr.appendChild(c1);
+      tr.appendChild(el('td', new Date(u.created_at).toLocaleString('pl-PL')));
+      var td = el('td');
+      function btn(label, action, bad) {
+        var b = el('button', label, 'act' + (bad ? ' bad' : ''));
+        b.type = 'button';
+        b.addEventListener('click', function () {
+          if (action === 'delete' && !confirm('Usunąć konto ' + u.username + '?')) return;
+          api('user-action', 'POST', { id: u.id, action: action }).then(loadUsers).catch(function (e) { alert(e.message); });
+        });
+        td.appendChild(b);
+      }
+      if (!u.approved) btn('Zatwierdź', 'approve');
+      if (u.id !== me.id) {
+        if (u.approved && !u.is_admin) btn('Nadaj admina', 'make_admin');
+        if (u.is_admin) btn('Zabierz admina', 'remove_admin');
+        btn(u.approved ? 'Usuń' : 'Odrzuć', 'delete', true);
+      }
+      tr.appendChild(td); tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    return t;
+  }
+
+  function loadUsers() {
+    api('users').then(function (d) {
+      var pend = d.users.filter(function (u) { return !u.approved; });
+      $('pending').textContent = ''; $('pending').appendChild(usersTable(pend));
+      $('all').textContent = ''; $('all').appendChild(usersTable(d.users.filter(function (u) { return u.approved; })));
+    }).catch(function (e) { $('all').textContent = e.message; });
+  }
+
+  // ----- formularze -----
+  function busy(form, on) { form.querySelector('button[type=submit]').disabled = on; }
+
+  $('f-login').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target; busy(f, true); msg('m-login', '');
+    api('login', 'POST', { username: $('l-user').value, password: $('l-pass').value }).then(function (d) {
+      me = d.user; $('l-pass').value = ''; location.hash = '#konto'; applyUser();
+    }).catch(function (e) { msg('m-login', e.message); }).then(function () { busy(f, false); });
+  });
+
+  $('f-reg').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var f = ev.target; msg('m-reg', '');
+    if ($('r-pass').value !== $('r-pass2').value) { msg('m-reg', 'Hasła nie są takie same'); return; }
+    busy(f, true);
+    api('register', 'POST', { username: $('r-user').value, password: $('r-pass').value }).then(function (d) {
+      msg('m-reg', d.message, true); f.reset();
+    }).catch(function (e) { msg('m-reg', e.message); }).then(function () { busy(f, false); });
+  });
+
+  $('nav-logout').addEventListener('click', function () {
+    api('logout', 'POST', {}).then(function () { me = null; location.hash = '#start'; applyUser(); });
+  });
+
+  window.addEventListener('hashchange', view);
+  api('me').then(function (d) { me = d.user; }).catch(function () {}).then(applyUser);
+})();
+</script>
+</body>
 </html>

@@ -1,0 +1,13 @@
+{
+  "name": "newcs2-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Panel zarzadzania newCS2 (HHS Dev)",
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  },
+  "scripts": {
+    "seed-admin": "node scripts/seed-admin.js"
+  }
+}
