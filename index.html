@@ -86,8 +86,10 @@
   var RARITY = ['', 'Konsumencka', 'Przemysłowa', 'Wojskowa', 'Ograniczona', 'Tajna', 'Ukryta', 'Złota'];
   var RANKS = ['Brak rangi', 'Silver I', 'Silver II', 'Silver III', 'Silver IV', 'Silver Elite', 'Silver Elite Master', 'Gold Nova I', 'Gold Nova II', 'Gold Nova III', 'Gold Nova Master', 'Master Guardian I', 'Master Guardian II', 'Master Guardian Elite', 'Distinguished Master Guardian', 'Legendary Eagle', 'Legendary Eagle Master', 'Supreme Master First Class', 'The Global Elite'];
 
+  var MUSIC_NAMES = { 900: 'Malik Montana, Mixtape', 901: 'Kali, California' };   // uzupełniane z katalogu po jego wczytaniu
   function itemName(it) {
     if (it.name) return it.name;
+    if (it.music_id != null && MUSIC_NAMES[it.music_id]) return 'Zestaw utworów | ' + MUSIC_NAMES[it.music_id];
     var n = WEAPONS[it.def_index] || ('Przedmiot #' + it.def_index);
     return it.paint_index != null ? n + ' | skin #' + it.paint_index : n;
   }
@@ -103,7 +105,7 @@
 
   // ---------- wybierak przedmiotu (admin): rozwijane drzewo kategorii + kafelki ----------
   var catalogP = null;
-  function catalog() { return catalogP || (catalogP = fetch('/assets/catalog.json').then(function (r) { return r.json(); })); }
+  function catalog() { return catalogP || (catalogP = fetch('/assets/catalog.json').then(function (r) { return r.json(); }).then(function (c) { ((c.lists.music || {}).rows || []).forEach(function (x) { MUSIC_NAMES[x[0]] = x[1].replace(/ \(newCS2\)$/, ''); }); return c; })); }
   var RAR_CLR = ['', '#b0c3d9', '#5e98d9', '#4b69ff', '#8847ff', '#d32ce6', '#eb4b4b', '#e4ae39'];
   // [etykieta, dzieci albo cel]; cel: w:<grupa broni> | l:<lista> | s:<mapa> (pamiątki)
   var TREE = [
@@ -559,6 +561,7 @@
         if (!u.approved) btn('Zatwierdź', 'approve');
         if (u.approved) {
           a.appendChild(button('Ekwipunek', function () { openInv(u); }));
+          a.appendChild(button('Rangi', function () { openRanks(u); }));
           a.appendChild(button('Monety ±', function () { var v = prompt('Ile monet dodać (ujemne = odjąć)?', '50'); if (v) api('user-action', 'POST', { id: u.id, action: 'adjust_coins', amount: Number(v) }).then(load).catch(fail); }));
         }
         if (u.username !== me.username) {
@@ -570,6 +573,25 @@
         tb.appendChild(h('tr', null, [c1, h('td', u.steam_id || '-'), h('td', String(u.coins)), h('td', String(u.items)), h('td', when(u.created_at)), a]));
       });
       return h('table', null, [h('thead', null, [h('tr', null, ['Login', 'Steam ID', 'Monety', 'Przedm.', 'Utworzono', 'Akcje'].map(function (x) { return h('th', x); }))]), tb]);
+    }
+    var RANK_MAPS = ['de_dust2', 'de_mirage', 'de_inferno', 'de_nuke', 'de_overpass', 'de_ancient', 'de_anubis', 'de_vertigo', 'de_train'];
+    function openRanks(u) {
+      api('users?id=' + u.id).then(function (d) {
+        var msg = msgBox(), prem = h('input', { type: 'number', min: 0, max: 30000 }), sels = {};
+        prem.value = d.premier_rating || 0;
+        function rsel(key) {
+          var e = h('select'); RANKS.forEach(function (n, i) { e.appendChild(h('option', { value: i, text: n })); });
+          e.value = String(d.ranks[key] || 0); sels[key] = e; return e;
+        }
+        var rows = [field('Premier (rating 0-30000)', prem), field('Wingman', rsel('wingman'))];
+        RANK_MAPS.forEach(function (k) { rows.push(field('Competitive: ' + k, rsel(k))); });
+        detail.textContent = '';
+        detail.appendChild(box('Rangi: ' + d.username, [h('div', { class: 'form' }, rows), button('Zapisz rangi', function () {
+          var r = {}; Object.keys(sels).forEach(function (k) { r[k] = Number(sels[k].value); });
+          api('user-action', 'POST', { id: u.id, action: 'set_ranks', premier_rating: Number(prem.value), ranks: r }).then(function () { msg.show('Zapisano.', true); }).catch(function (e) { msg.show(e.message); });
+        }, 'dl'), msg, h('p', { class: 'meta', text: 'Ranga N ustawia punkty na (N-1)*100, więc kolejne mecze liczą się od tej wartości.' })], 'warn'));
+        detail.scrollIntoView();
+      }).catch(fail);
     }
     function openInv(u) {
       api('users?id=' + u.id).then(function (d) {
