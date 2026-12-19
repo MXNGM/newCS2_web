@@ -101,77 +101,131 @@
   }
   function coins(n) { return h('span', { class: 'coin', text: n + ' monet' }); }
 
-  // ---------- wybierak przedmiotu (admin): kafelki zamiast wpisywania ----------
+  // ---------- wybierak przedmiotu (admin): rozwijane drzewo kategorii + kafelki ----------
   var catalogP = null;
   function catalog() { return catalogP || (catalogP = fetch('/assets/catalog.json').then(function (r) { return r.json(); })); }
-  var KINDS = [['weapon', 'Skin do broni'], ['knife', 'Nóż'], ['glove', 'Rękawice'], ['crate', 'Skrzynka']];
   var RAR_CLR = ['', '#b0c3d9', '#5e98d9', '#4b69ff', '#8847ff', '#d32ce6', '#eb4b4b', '#e4ae39'];
+  // [etykieta, dzieci albo cel]; cel: w:<grupa broni> | l:<lista> | s:<mapa> (pamiątki)
+  var TREE = [
+    ['Bronie', [['Pistolety', 'w:pistolety'], ['Strzelby', 'w:strzelby'], ['Ciężkie', 'w:ciezkie'], ['Karabiny', 'w:karabiny'], ['Pistolety maszynowe', 'w:smg'], ['Wyposażenie', 'w:wyposazenie']]],
+    ['Noże', 'w:noze'],
+    ['Rękawice', 'w:rekawice'],
+    ['Pojemniki', [['Skrzynki', 'l:cases'],
+      ['Kapsuły', [['Kapsuły z naklejkami', 'l:caps_sticker'], ['Kapsuły z autografami', 'l:caps_auto'], ['Kapsuły z naszywkami', 'l:caps_patch'], ['Kapsuły z pinami', 'l:caps_pins']]],
+      ['Pamiątki (wg mapy)', 'SOUV'],
+      ['Pudełka z zestawami utworów', 'l:boxes'], ['Inne pojemniki', 'l:other_crates']]],
+    ['Zestawy utworów (music kity)', 'l:music'],
+    ['Naklejki', 'l:stickers'],
+    ['Naszywki', 'l:patches'],
+    ['Agenci', 'l:agents'],
+    ['Klucze', 'l:keys'],
+    ['Breloki', 'l:keychains'],
+    ['Odznaki, monety i inne', 'l:collect']
+  ];
+  var MAX_TILES = 150;
 
   // zwraca {el, get()}; get() rzuca Error, gdy nic nie wybrano
   function itemForm() {
-    var st = { kind: 'weapon', weapon: null, skin: null, vanilla: false, crate: null, q: '' };
+    var st = { target: null, label: '', weapon: null, skin: null, vanilla: false, row: null, q: '' };
     var cat = null;
     var el = h('div', { class: 'picker' });
-    var tabs = h('div', { class: 'tabs' }), search = h('input', { placeholder: 'Szukaj...', class: 'psearch' });
-    var body = h('div'), opts = h('div', { class: 'form' });
+    var tree = h('div', { class: 'pktree' }), right = h('div', { class: 'pkmain' });
+    var search = h('input', { placeholder: 'Szukaj w tej kategorii...', class: 'psearch' });
+    var body = h('div'), opts = h('div', { class: 'form' }), summary = h('p', { class: 'psum' }), head = h('div');
     var wear = h('input', { type: 'number', min: 0, max: 1, step: '0.0001', value: '0.07' }), seed = h('input', { type: 'number', min: 0, max: 1000, value: '1' }), stk = h('input', { type: 'checkbox' });
-    var summary = h('p', { class: 'psum' });
-    search.addEventListener('input', function () { st.q = search.value.toLowerCase(); draw(); });
+    search.addEventListener('input', function () { st.q = search.value.toLowerCase(); drawBody(); });
     wear.addEventListener('input', sum); seed.addEventListener('input', sum); stk.addEventListener('change', sum);
-    el.appendChild(tabs); el.appendChild(search); el.appendChild(body); el.appendChild(summary); el.appendChild(opts);
     opts.appendChild(h('div', { class: 'row3' }, [field('Float (zużycie)', wear), field('Seed (wzór)', seed), h('div', null, [h('label', 'StatTrak'), stk])]));
+    right.appendChild(head); right.appendChild(search); right.appendChild(body); right.appendChild(summary); right.appendChild(opts);
+    el.appendChild(tree); el.appendChild(right);
 
     function tile(label, sub, rar, sel, fn) {
       var t = h('button', { type: 'button', class: 'tile' + (sel ? ' sel' : ''), style: 'border-left-color:' + (RAR_CLR[rar] || '#9a9a9a') }, [h('b', label), sub ? h('span', { text: sub }) : null]);
       t.addEventListener('click', fn); return t;
     }
     function match(s) { return !st.q || s.toLowerCase().indexOf(st.q) >= 0; }
-    function setKind(k) { st.kind = k; st.weapon = st.skin = st.crate = null; st.vanilla = false; search.value = ''; st.q = ''; draw(); }
-    function weaponsFor() {
-      return cat.weapons.filter(function (w) { return st.kind === 'knife' ? w[2] === 'noze' : st.kind === 'glove' ? w[2] === 'rekawice' : (w[2] !== 'noze' && w[2] !== 'rekawice'); });
-    }
-    function draw() {
-      tabs.textContent = '';
-      KINDS.forEach(function (k) { var b = h('button', { type: 'button', class: 'tab' + (st.kind === k[0] ? ' on' : ''), text: k[1] }); b.addEventListener('click', function () { setKind(k[0]); }); tabs.appendChild(b); });
-      body.textContent = '';
-      if (!cat) { body.appendChild(h('p', { class: 'meta', text: 'Ładuję katalog...' })); return; }
-      if (st.kind === 'crate') {
-        var cl = cat.crates.filter(function (c) { return match(c[1]); });
-        body.appendChild(h('div', { class: 'tiles' }, cl.map(function (c) { return tile(c[1], c[2] + ' #' + c[0], 1, st.crate === c, function () { st.crate = c; draw(); }); })));
-      } else if (!st.weapon) {
-        body.appendChild(h('p', { class: 'meta', text: '1. Wybierz ' + (st.kind === 'knife' ? 'nóż' : st.kind === 'glove' ? 'rękawice' : 'broń') + ':' }));
-        var wl = weaponsFor().filter(function (w) { return match(w[1]); });
-        body.appendChild(h('div', { class: 'tiles' }, wl.map(function (w) { return tile(w[1], w[2], 0, false, function () { st.weapon = w; st.skin = null; st.vanilla = false; search.value = ''; st.q = ''; draw(); }); })));
-      } else {
-        var back = button('← zmień: ' + st.weapon[1], function () { st.weapon = st.skin = null; st.vanilla = false; draw(); }, 'act');
-        body.appendChild(h('p', null, [back, h('span', { class: 'meta', text: '  2. Wybierz malowanie:' })]));
-        var sl = cat.skins.filter(function (s) { return s[0] === st.weapon[0] && match(s[2]); });
-        var ts = [];
-        if (st.kind !== 'glove') ts.push(tile('Bez malowania', st.kind === 'knife' ? 'zwykły nóż' : 'domyślna', st.kind === 'knife' ? 6 : 1, st.vanilla, function () { st.vanilla = true; st.skin = null; draw(); }));
-        sl.forEach(function (s) { ts.push(tile(s[2], (s[6] ? 'ST ' : '') + 'float ' + s[4] + '–' + s[5], s[3], st.skin === s, function () { st.skin = s; st.vanilla = false; wear.value = Math.min(Math.max(0.07, s[4]), s[5]); if (!s[6]) stk.checked = false; draw(); })); });
-        body.appendChild(h('div', { class: 'tiles' }, ts));
+    function pick(target, label) { st.target = target; st.label = label; st.weapon = st.skin = st.row = null; st.vanilla = false; search.value = ''; st.q = ''; drawTree(); drawBody(); }
+
+    function node(n, depth) {
+      var label = n[0], c = n[1];
+      if (typeof c === 'string' && c !== 'SOUV') {
+        var b = h('button', { type: 'button', class: 'leaf' + (st.target === c ? ' on' : ''), text: label });
+        b.addEventListener('click', function () { pick(c, label); }); return b;
       }
+      var kids = c === 'SOUV' ? Object.keys(cat.souvenirs).map(function (m) { return [m, 's:' + m]; }) : c;
+      var d = h('details', { class: 'grp' }, [h('summary', label)]);
+      if (st.target && JSON.stringify(kids).indexOf('"' + st.target + '"') >= 0) d.open = true;
+      kids.forEach(function (k) { d.appendChild(node(k, depth + 1)); });
+      d.addEventListener('toggle', function () { open[label] = d.open; });
+      if (open[label] !== undefined) d.open = open[label] || d.open;
+      return d;
+    }
+    var open = {};
+    function drawTree() {
+      tree.textContent = '';
+      if (!cat) { tree.appendChild(h('p', { class: 'meta', text: 'Ładuję katalog...' })); return; }
+      TREE.forEach(function (n) { tree.appendChild(node(n, 0)); });
+    }
+    function isStar() { return st.target === 'w:noze' || st.target === 'w:rekawice'; }
+    function listFor(t) {
+      if (t.indexOf('l:') === 0) return cat.lists[t.slice(2)];
+      return { def: null, field: null, rows: cat.souvenirs[t.slice(2)] || [] };
+    }
+    function drawBody() {
+      body.textContent = ''; head.textContent = '';
+      if (!cat) return;
+      if (!st.target) { body.appendChild(h('p', { class: 'meta', text: '← Wybierz kategorię z listy po lewej.' })); sum(); return; }
+      head.appendChild(h('p', null, [h('b', st.label)]));
+      var tl = [];
+      if (st.target.indexOf('w:') === 0) {
+        var g = st.target.slice(2);
+        if (!st.weapon) {
+          cat.weapons.filter(function (w) { return w[2] === g && match(w[1]); }).forEach(function (w) { tl.push(tile(w[1], '', 0, false, function () { st.weapon = w; st.skin = null; st.vanilla = false; search.value = ''; st.q = ''; drawBody(); })); });
+          head.appendChild(h('p', { class: 'meta', text: '1. Wybierz przedmiot:' }));
+        } else {
+          head.appendChild(h('p', null, [button('← inna broń', function () { st.weapon = st.skin = null; st.vanilla = false; search.value = ''; st.q = ''; drawBody(); }, 'act'), h('b', ' ' + st.weapon[1]), h('span', { class: 'meta', text: '  2. Wybierz malowanie:' })]));
+          if (g !== 'rekawice') tl.push(tile('Bez malowania', g === 'noze' ? 'zwykły nóż' : 'domyślna', g === 'noze' ? 6 : 1, st.vanilla, function () { st.vanilla = true; st.skin = null; drawBody(); }));
+          cat.skins.filter(function (s) { return s[0] === st.weapon[0] && match(s[2]); }).forEach(function (s) {
+            tl.push(tile(s[2], (s[6] ? 'ST ' : '') + 'float ' + s[4] + '–' + s[5], s[3], st.skin === s, function () { st.skin = s; st.vanilla = false; wear.value = Math.min(Math.max(0.07, s[4]), s[5]); if (!s[6]) stk.checked = false; drawBody(); }));
+          });
+        }
+      } else {
+        var L = listFor(st.target), shown = 0, total = 0;
+        L.rows.forEach(function (r) {
+          if (!match(r[1])) return; total++;
+          if (shown >= MAX_TILES && st.row !== r) return; shown++;
+          tl.push(tile(r[1], '#' + r[0], r[2], st.row === r, function () { st.row = r; drawBody(); }));
+        });
+        if (total > shown) head.appendChild(h('p', { class: 'meta', text: 'Pokazano ' + shown + ' z ' + total + ' - zawęź wyszukiwarką.' }));
+      }
+      body.appendChild(tl.length ? h('div', { class: 'tiles' }, tl) : h('p', { class: 'meta', text: 'Brak pozycji.' }));
       sum();
     }
     function build() {
-      var star = st.kind === 'knife' || st.kind === 'glove' ? '★ ' : '';
-      if (st.kind === 'crate') { if (!st.crate) return null; return { name: st.crate[1], def_index: st.crate[0], rarity: 1 }; }
-      if (!st.weapon || (!st.skin && !st.vanilla)) return null;
-      var it = { def_index: st.weapon[0], rarity: st.kind === 'weapon' ? 1 : 6, quality: star ? 3 : 4, name: star + st.weapon[1] };
-      if (st.skin) {
-        it.name = star + st.weapon[1] + ' | ' + st.skin[2]; it.rarity = st.skin[3]; it.paint_index = st.skin[1];
-        it.paint_wear = Math.min(Math.max(Number(wear.value) || 0, st.skin[4]), st.skin[5]); it.paint_seed = Math.trunc(Number(seed.value) || 1);
-        if (stk.checked && st.skin[6]) it.stat_trak = true;
+      if (!st.target) return null;
+      if (st.target.indexOf('w:') === 0) {
+        var star = isStar() ? '★ ' : '';
+        if (!st.weapon || (!st.skin && !st.vanilla)) return null;
+        var it = { def_index: st.weapon[0], rarity: st.target === 'w:noze' || st.target === 'w:rekawice' ? 6 : 1, quality: star ? 3 : 4, name: star + st.weapon[1] };
+        if (st.skin) {
+          it.name = star + st.weapon[1] + ' | ' + st.skin[2]; it.rarity = st.skin[3]; it.paint_index = st.skin[1];
+          it.paint_wear = Math.min(Math.max(Number(wear.value) || 0, st.skin[4]), st.skin[5]); it.paint_seed = Math.trunc(Number(seed.value) || 1);
+          if (stk.checked && st.skin[6]) it.stat_trak = true;
+        }
+        return it;
       }
-      return it;
+      if (!st.row) return null;
+      var L = listFor(st.target), r = st.row, o = { def_index: L.def || r[0], name: r[1], rarity: r[2] };
+      if (L.field) o[L.field] = r[0];
+      return o;
     }
     function sum() {
       var it = build();
-      opts.hidden = !(st.kind !== 'crate' && st.skin); stk.disabled = !(st.skin && st.skin[6]);
+      opts.hidden = !(st.skin); stk.disabled = !(st.skin && st.skin[6]);
       summary.textContent = it ? 'Wybrano: ' + it.name + (it.stat_trak ? ' (StatTrak)' : '') : 'Nic nie wybrano.';
     }
-    catalog().then(function (c) { cat = c; draw(); }).catch(function () { body.textContent = 'Nie udało się wczytać katalogu.'; });
-    draw();
+    catalog().then(function (c) { cat = c; drawTree(); drawBody(); }).catch(function () { tree.textContent = 'Nie udało się wczytać katalogu.'; });
+    drawTree(); drawBody();
     return { el: el, get: function () { var it = build(); if (!it) throw new Error('Wybierz przedmiot z listy'); return it; } };
   }
   // pola oferty sklepowej: {el, body(item)}

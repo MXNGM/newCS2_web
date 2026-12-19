@@ -137,3 +137,15 @@ hr { border: 0; border-top: 1px dashed #bbb; margin: 12px 0; }
 .subnav a.on { background: linear-gradient(#ffb04a, #e8890c); color: #fff; border-color: #c97308; }
 .box h2 .plus { float: right; width: 24px; height: 24px; line-height: 20px; padding: 0; font: bold 18px Verdana, sans-serif; cursor: pointer; color: #fff; background: linear-gradient(#7fd04f, #4a9c27); border: 1px solid #3a7d1c; border-radius: 50%; }
 .box h2 .plus:hover { background: linear-gradient(#92e062, #56ab2f); }
+
+/* drzewo kategorii wybieraka */
+.picker { display: grid; grid-template-columns: 230px 1fr; gap: 12px; align-items: start; }
+.pktree { border: 1px solid #cfcfcf; border-radius: 3px; background: #fff; padding: 4px; max-height: 520px; overflow: auto; font-size: 12px; }
+.pktree summary { cursor: pointer; padding: 4px 6px; font-weight: bold; }
+.pktree summary:hover, .pktree .leaf:hover { background: #fff6e8; }
+.pktree details details, .pktree details > .leaf { margin-left: 12px; }
+.pktree .leaf { display: block; width: 100%; text-align: left; padding: 3px 6px; font: 12px Verdana, sans-serif; background: none; border: 0; cursor: pointer; }
+.pktree .leaf.on { background: #ffe9c4; font-weight: bold; }
+.pktree > .leaf { font-weight: bold; padding: 4px 6px; }
+.pkmain { min-width: 0; }
+@media (max-width: 700px) { .picker { grid-template-columns: 1fr; } }
