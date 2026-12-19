@@ -510,7 +510,8 @@
   var NEWS = [
     { date: '2026-12-19', title: 'Nowy music kit: Kali, California',
       body: ['Do newCS2 dołączył drugi własny zestaw utworów: „Kali, California” - z własną okładką, podglądem 3D i kompletem muzyki (menu, rundy, bomba, hymn MVP).',
-             'Pojawia się w ekwipunku w grze, a administrator może go dodać graczowi z panelu (ADMIN → Dodaj przedmiot → Zestawy utworów).'] },
+             'Pojawia się w ekwipunku w grze, a administrator może go dodać graczowi z panelu (ADMIN → Dodaj przedmiot → Zestawy utworów).']'],
+      images: ['/assets/news/kali-miniatura.png', '/assets/news/kali-podglad.jpg'] },
     { date: '2026-12-19', title: 'Test własnego intra i music kitu newCS2',
       body: ['Ruszyły testy dwóch rzeczy, których w CS2 normalnie nie ma:',
              '• własny music kit „Malik Montana, Mixtape” - osobna pozycja w ekwipunku, z własną okładką, opisem, odsłuchem i hymnem MVP,',
@@ -522,6 +523,7 @@
     NEWS.forEach(function (n) {
       var kids = [h('p', { class: 'meta', text: n.date })];
       n.body.forEach(function (t) { kids.push(h('p', t)); });
+      (n.images || []).forEach(function (u) { kids.push(h('img', { src: u, class: 'newsimg', alt: n.title })); });
       if (n.video) kids.push(h('video', { src: n.video, controls: '', preload: 'metadata', class: 'newsvid' }));
       m.appendChild(box(n.title, kids));
     });

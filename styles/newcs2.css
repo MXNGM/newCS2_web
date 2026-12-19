@@ -151,3 +151,5 @@ hr { border: 0; border-top: 1px dashed #bbb; margin: 12px 0; }
 @media (max-width: 700px) { .picker { grid-template-columns: 1fr; } }
 
 .newsvid { display: block; width: 100%; max-width: 720px; margin-top: 8px; background: #000; border: 1px solid #333; }
+
+.newsimg { display: block; max-width: 100%; margin: 6px 0; border: 1px solid #999; }
