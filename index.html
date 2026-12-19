@@ -243,7 +243,7 @@
         td.appendChild(vb);
         if (u.items > 0) btn('Wyczyść ekw.', 'clear_inventory', true);
       }
-      if (u.id !== me.id) {
+      if (u.username !== me.username) {
         if (u.approved && !u.is_admin) btn('Nadaj admina', 'make_admin');
         if (u.is_admin) btn('Zabierz admina', 'remove_admin');
         btn(u.approved ? 'Usuń' : 'Odrzuć', 'delete', true);
