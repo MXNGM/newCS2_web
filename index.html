@@ -19,9 +19,9 @@
 
   <nav class="nav" aria-label="Menu główne">
     <a href="#start" data-nav="start">Start</a>
-    <a href="#login" data-nav="login" id="nav-login">Logowanie</a>
+    <a href="#login" data-nav="login" id="nav-login">Login</a>
     <a href="#konto" data-nav="konto" id="nav-konto" hidden>Moje konto</a>
-    <a href="#admin" data-nav="admin" id="nav-admin" hidden>Administracja</a>
+    <a href="#baza" data-nav="baza" id="nav-baza">Baza Danych</a>
     <button type="button" id="nav-logout" hidden>Wyloguj</button>
     <a class="home" href="https://newcs2.hoppe.org.pl">newcs2.hoppe.org.pl</a>
   </nav>
@@ -84,14 +84,24 @@
         </div>
       </section>
 
-      <section data-view="admin" hidden>
-        <div class="box warn">
-          <h2>Konta czekające na zatwierdzenie</h2>
-          <div class="in"><div id="pending"></div></div>
+      <section data-view="baza" hidden>
+        <div class="box" id="baza-gate" hidden>
+          <h2>Baza Danych</h2>
+          <div class="in" id="baza-gate-msg"></div>
         </div>
-        <div class="box">
-          <h2>Wszystkie konta</h2>
-          <div class="in"><div id="all"></div></div>
+        <div id="baza-admin" hidden>
+          <div class="box warn">
+            <h2>Konta czekające na zatwierdzenie</h2>
+            <div class="in"><div id="pending"></div></div>
+          </div>
+          <div class="box">
+            <h2>Konta i ekwipunki</h2>
+            <div class="in"><div id="all"></div></div>
+          </div>
+          <div class="box" id="inv-box" hidden>
+            <h2 id="inv-title">Ekwipunek</h2>
+            <div class="in"><pre id="inv-pre" style="max-height:320px;overflow:auto;margin:0;font-size:11px"></pre></div>
+          </div>
         </div>
       </section>
     </main>
@@ -153,22 +163,20 @@
   // ----- widoki -----
   function view() {
     var v = (location.hash || '#start').slice(1);
-    if (['start', 'login', 'konto', 'admin'].indexOf(v) < 0) v = 'start';
+    if (['start', 'login', 'konto', 'baza'].indexOf(v) < 0) v = 'start';
     if (v === 'login' && me) v = 'konto';
-    if ((v === 'konto' || v === 'admin') && !me) v = 'login';
-    if (v === 'admin' && !me.is_admin) v = 'konto';
+    if (v === 'konto' && !me) v = 'login';
     document.querySelectorAll('[data-view]').forEach(function (s) { s.hidden = s.getAttribute('data-view') !== v; });
     document.querySelectorAll('[data-nav]').forEach(function (a) {
       if (a.getAttribute('data-nav') === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     if (v === 'konto') renderAccount();
-    if (v === 'admin') loadUsers();
+    if (v === 'baza') loadBaza();
   }
 
   function applyUser() {
     $('nav-login').hidden = !!me;
     $('nav-konto').hidden = !me;
-    $('nav-admin').hidden = !(me && me.is_admin);
     $('nav-logout').hidden = !me;
     var s = $('side-status');
     s.textContent = '';
@@ -197,7 +205,7 @@
   function usersTable(list, withApprove) {
     if (!list.length) return el('p', 'Brak.', 'meta');
     var t = el('table'), h = el('thead'), hr = el('tr');
-    ['Login', 'Utworzono', 'Akcje'].forEach(function (x) { hr.appendChild(el('th', x)); });
+    ['Login', 'Steam ID', 'Poz.', 'Przedm.', 'Utworzono', 'Akcje'].forEach(function (x) { hr.appendChild(el('th', x)); });
     h.appendChild(hr); t.appendChild(h);
     var tb = el('tbody');
     list.forEach(function (u) {
@@ -205,6 +213,9 @@
       if (u.is_admin) c1.appendChild(el('span', 'admin', 'tag'));
       if (!u.approved) c1.appendChild(el('span', 'czeka', 'tag wait'));
       tr.appendChild(c1);
+      tr.appendChild(el('td', u.steam_id || '-'));
+      tr.appendChild(el('td', String(u.player_level)));
+      tr.appendChild(el('td', String(u.items)));
       tr.appendChild(el('td', new Date(u.created_at).toLocaleString('pl-PL')));
       var td = el('td');
       function btn(label, action, bad) {
@@ -212,11 +223,26 @@
         b.type = 'button';
         b.addEventListener('click', function () {
           if (action === 'delete' && !confirm('Usunąć konto ' + u.username + '?')) return;
-          api('user-action', 'POST', { id: u.id, action: action }).then(loadUsers).catch(function (e) { alert(e.message); });
+          if (action === 'clear_inventory' && !confirm('Wyczyścić cały ekwipunek ' + u.username + '?')) return;
+          api('user-action', 'POST', { id: u.id, action: action }).then(loadBaza).catch(function (e) { alert(e.message); });
         });
         td.appendChild(b);
       }
       if (!u.approved) btn('Zatwierdź', 'approve');
+      if (u.approved) {
+        var vb = el('button', 'Ekwipunek', 'act');
+        vb.type = 'button';
+        vb.addEventListener('click', function () {
+          api('users?id=' + u.id).then(function (d) {
+            $('inv-title').textContent = 'Ekwipunek: ' + d.username + ' (' + d.inventory.length + ')';
+            $('inv-pre').textContent = JSON.stringify(d.inventory, null, 1) || '[]';
+            $('inv-box').hidden = false;
+            $('inv-box').scrollIntoView();
+          }).catch(function (e) { alert(e.message); });
+        });
+        td.appendChild(vb);
+        if (u.items > 0) btn('Wyczyść ekw.', 'clear_inventory', true);
+      }
       if (u.id !== me.id) {
         if (u.approved && !u.is_admin) btn('Nadaj admina', 'make_admin');
         if (u.is_admin) btn('Zabierz admina', 'remove_admin');
@@ -228,7 +254,22 @@
     return t;
   }
 
-  function loadUsers() {
+  function loadBaza() {
+    var gate = $('baza-gate'), adm = $('baza-admin');
+    $('inv-box').hidden = true;
+    if (!me || !me.is_admin) {
+      gate.hidden = false; adm.hidden = true;
+      var g = $('baza-gate-msg');
+      g.textContent = '';
+      if (!me) {
+        g.appendChild(document.createTextNode('Zarządzanie bazą jest dla administratora. '));
+        var a = el('a', 'Zaloguj się'); a.href = '#login'; g.appendChild(a); g.appendChild(document.createTextNode('.'));
+      } else {
+        g.textContent = 'Brak uprawnień - ta zakładka jest tylko dla administratora.';
+      }
+      return;
+    }
+    gate.hidden = true; adm.hidden = false;
     api('users').then(function (d) {
       var pend = d.users.filter(function (u) { return !u.approved; });
       $('pending').textContent = ''; $('pending').appendChild(usersTable(pend));
