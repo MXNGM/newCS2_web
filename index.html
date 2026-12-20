@@ -86,7 +86,7 @@
   var RARITY = ['', 'Konsumencka', 'Przemysłowa', 'Wojskowa', 'Ograniczona', 'Tajna', 'Ukryta', 'Złota'];
   var RANKS = ['Brak rangi', 'Silver I', 'Silver II', 'Silver III', 'Silver IV', 'Silver Elite', 'Silver Elite Master', 'Gold Nova I', 'Gold Nova II', 'Gold Nova III', 'Gold Nova Master', 'Master Guardian I', 'Master Guardian II', 'Master Guardian Elite', 'Distinguished Master Guardian', 'Legendary Eagle', 'Legendary Eagle Master', 'Supreme Master First Class', 'The Global Elite'];
 
-  var MUSIC_NAMES = { 900: 'Malik Montana, Mixtape', 901: 'Kali, California' };   // uzupełniane z katalogu po jego wczytaniu
+  var MUSIC_NAMES = { 900: 'Malik Montana, Mixtape', 901: 'Kali, California', 903: 'donGURALesko, Królowie Demolki' };   // uzupełniane z katalogu po jego wczytaniu
   function itemName(it) {
     if (it.name) return it.name;
     if (it.music_id != null && MUSIC_NAMES[it.music_id]) return 'Zestaw utworów | ' + MUSIC_NAMES[it.music_id];
