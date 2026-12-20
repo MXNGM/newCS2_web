@@ -5,30 +5,39 @@
 <title>newCS2 - sklep w grze</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  html, body { margin: 0; padding: 0; background: #14171b; color: #d8dde3; font: 14px Verdana, Arial, sans-serif; }
-  .top { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; background: #1d2228; border-bottom: 2px solid #e8601c; }
-  .top h1 { margin: 0; font-size: 17px; letter-spacing: 1px; text-transform: uppercase; }
-  .coins { font-weight: bold; color: #ffd24a; font-size: 16px; }
-  .coins i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe58a, #c98a00); border: 1px solid #7a5400; vertical-align: -2px; margin-right: 6px; }
-  .wrap { padding: 16px 18px 40px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-  .item { background: #1d2228; border: 1px solid #2c343d; border-left: 4px solid #b0c3d9; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-  .item.r1 { border-left-color: #b0c3d9; } .item.r2 { border-left-color: #5e98d9; } .item.r3 { border-left-color: #4b69ff; }
-  .item.r4 { border-left-color: #8847ff; } .item.r5 { border-left-color: #d32ce6; } .item.r6 { border-left-color: #eb4b4b; } .item.r7 { border-left-color: #e4ae39; }
-  .item b { font-size: 13px; }
-  .meta { color: #8a95a1; font-size: 11px; min-height: 14px; }
-  .price { color: #ffd24a; font-weight: bold; }
-  button { background: #e8601c; color: #fff; border: 0; padding: 6px 12px; font: inherit; cursor: pointer; }
-  button:hover { background: #ff7430; } button[disabled] { background: #444; cursor: default; }
-  input { background: #0f1215; color: #d8dde3; border: 1px solid #2c343d; padding: 6px 8px; font: inherit; margin: 3px 0; width: 220px; }
-  .msg { margin: 8px 0; padding: 8px 12px; background: #2a2018; border: 1px solid #5a3c1d; } .msg.ok { background: #14261a; border-color: #285c38; }
-  .login { max-width: 280px; margin: 40px auto; }
-  .empty { color: #8a95a1; padding: 30px 0; }
-  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 12px; color: #aeb7c1; }
+  :root { --bg: #101317; --panel: #181c22; --line: #262c35; --text: #e6eaef; --dim: #8b95a1; --accent: #ff7a1a; --gold: #ffd24a; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font: 14px "Segoe UI", Verdana, Arial, sans-serif; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 14px 28px; background: linear-gradient(#181c22, #12151a); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .top h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: .5px; }
+  .top h1 span { color: var(--accent); }
+  .pill { display: flex; align-items: center; gap: 8px; background: #0c0e11; border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px 6px 8px; font-weight: 700; font-size: 18px; color: var(--gold); }
+  .coin { width: 26px; height: 26px; display: inline-block; flex: none; }
+  .wrap { padding: 22px 28px 48px; }
+  .sub { color: var(--dim); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+  .item { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 16px 14px; display: flex; flex-direction: column; gap: 8px; position: relative; overflow: hidden; min-height: 150px; transition: transform .12s, border-color .12s; }
+  .item:hover { transform: translateY(-2px); border-color: #3a4350; }
+  .item::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--rc, #b0c3d9); }
+  .item.r1 { --rc: #b0c3d9; } .item.r2 { --rc: #5e98d9; } .item.r3 { --rc: #4b69ff; } .item.r4 { --rc: #8847ff; }
+  .item.r5 { --rc: #d32ce6; } .item.r6 { --rc: #eb4b4b; } .item.r7 { --rc: #e4ae39; }
+  .item b { font-size: 15px; font-weight: 600; line-height: 1.3; }
+  .meta { color: var(--dim); font-size: 12px; min-height: 16px; }
+  .foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; padding-top: 8px; }
+  .price { display: flex; align-items: center; gap: 6px; color: var(--gold); font-weight: 700; font-size: 17px; }
+  .price .coin { width: 20px; height: 20px; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: #ff9140; } button[disabled] { background: #2c333d; color: var(--dim); cursor: default; }
+  input { background: #0c0e11; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; font: inherit; margin: 4px 0; width: 100%; }
+  .msg { position: fixed; right: 24px; bottom: 24px; z-index: 9; padding: 12px 18px; background: #2a1c14; border: 1px solid #6a3b1c; border-radius: 8px; box-shadow: 0 6px 24px #0008; }
+  .msg.ok { background: #13261b; border-color: #2c6a40; }
+  .login { max-width: 300px; margin: 50px auto; } .login h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+  .login button { width: 100%; margin-top: 8px; }
+  .empty { color: var(--dim); padding: 50px 0; text-align: center; }
 </style>
 </head>
 <body>
-<div class="top"><h1 id="title">newCS2</h1><div class="coins" id="coins"></div></div>
+<div class="top"><h1 id="title"><span>new</span>CS2</h1><div class="pill" id="coins"></div></div>
 <div class="wrap" id="app">Ładowanie...</div>
 <script>
 (function () {
@@ -61,7 +70,8 @@
     var n = WEAPONS[it.def_index] || ('Przedmiot #' + it.def_index);
     return it.paint_index != null ? n + ' | skin #' + it.paint_index : n;
   }
-  function setCoins(n) { document.getElementById('coins').innerHTML = '<i></i>' + n; }
+  var COIN = '<svg class="coin" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#8a5a00"/><circle cx="16" cy="16" r="13" fill="#ffc933"/><circle cx="16" cy="16" r="9.5" fill="none" stroke="#b27a00" stroke-width="1.6"/><path d="M12 11.5h6.2M12 11.5v9M12 16h5" stroke="#8a5a00" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
+  function setCoins(n) { document.getElementById('coins').innerHTML = COIN + '<span>' + n + '</span>'; }
   function msg(t, ok) { var m = el('div', { class: 'msg' + (ok ? ' ok' : ''), text: t }); app.insertBefore(m, app.firstChild); setTimeout(function () { m.remove(); }, 5000); }
 
   function login() {
@@ -79,13 +89,13 @@
     return el('div', { class: 'item r' + (it.rarity || 1) }, [
       el('b', { text: name(it) }),
       el('div', { class: 'meta', text: [RARITY[it.rarity] || '', it.paint_wear != null ? 'float ' + Number(it.paint_wear).toFixed(4) : '', sub || ''].filter(Boolean).join(' · ') || ' ' }),
-      el('div', { class: 'price', text: price + ' monet' }), b]);
+      (function () { var pr = el('div', { class: 'price' }); pr.innerHTML = COIN + '<span>' + price + '</span>'; var ft = el('div', { class: 'foot' }, [pr, b]); return ft; })()]);
   }
 
   function shop(me) {
     return api('shop').then(function (d) {
       var items = d.items || [];
-      app.innerHTML = ''; app.appendChild(el('h2', { text: 'Dostępne teraz - kupisz za monety' }));
+      app.innerHTML = ''; app.appendChild(el('p', { class: 'sub', text: 'Dostępne teraz za monety' }));
       if (!items.length) { app.appendChild(el('div', { class: 'empty', text: 'Sklep jest chwilowo pusty.' })); return; }
       var g = el('div', { class: 'grid' });
       items.forEach(function (s) {
@@ -103,7 +113,7 @@
   function market(me) {
     return api('market').then(function (d) {
       var ls = d.listings || [];
-      app.innerHTML = ''; app.appendChild(el('h2', { text: 'Rynek graczy - oferty na sprzedaż' }));
+      app.innerHTML = ''; app.appendChild(el('p', { class: 'sub', text: 'Oferty graczy' }));
       if (!ls.length) { app.appendChild(el('div', { class: 'empty', text: 'Brak ofert.' })); return; }
       var g = el('div', { class: 'grid' });
       ls.forEach(function (l) {
@@ -116,7 +126,7 @@
   }
 
   function start() {
-    document.getElementById('title').textContent = view === 'market' ? 'newCS2 · Rynek' : 'newCS2 · Sklep';
+    document.getElementById('title').innerHTML = view === 'market' ? '<span>new</span>CS2 &nbsp;·&nbsp; Rynek' : '<span>new</span>CS2 &nbsp;·&nbsp; Sklep';
     api('me').then(function (d) {
       if (!d.user) { login(); return; }
       setCoins(d.user.coins);
