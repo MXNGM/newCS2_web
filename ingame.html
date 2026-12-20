@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>newCS2 - sklep w grze</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; padding: 0; background: #14171b; color: #d8dde3; font: 14px Verdana, Arial, sans-serif; }
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 10px 18px; background: #1d2228; border-bottom: 2px solid #e8601c; }
+  .top h1 { margin: 0; font-size: 17px; letter-spacing: 1px; text-transform: uppercase; }
+  .coins { font-weight: bold; color: #ffd24a; font-size: 16px; }
+  .coins i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe58a, #c98a00); border: 1px solid #7a5400; vertical-align: -2px; margin-right: 6px; }
+  .wrap { padding: 16px 18px 40px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .item { background: #1d2228; border: 1px solid #2c343d; border-left: 4px solid #b0c3d9; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .item.r1 { border-left-color: #b0c3d9; } .item.r2 { border-left-color: #5e98d9; } .item.r3 { border-left-color: #4b69ff; }
+  .item.r4 { border-left-color: #8847ff; } .item.r5 { border-left-color: #d32ce6; } .item.r6 { border-left-color: #eb4b4b; } .item.r7 { border-left-color: #e4ae39; }
+  .item b { font-size: 13px; }
+  .meta { color: #8a95a1; font-size: 11px; min-height: 14px; }
+  .price { color: #ffd24a; font-weight: bold; }
+  button { background: #e8601c; color: #fff; border: 0; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { background: #ff7430; } button[disabled] { background: #444; cursor: default; }
+  input { background: #0f1215; color: #d8dde3; border: 1px solid #2c343d; padding: 6px 8px; font: inherit; margin: 3px 0; width: 220px; }
+  .msg { margin: 8px 0; padding: 8px 12px; background: #2a2018; border: 1px solid #5a3c1d; } .msg.ok { background: #14261a; border-color: #285c38; }
+  .login { max-width: 280px; margin: 40px auto; }
+  .empty { color: #8a95a1; padding: 30px 0; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; margin: 0 0 12px; color: #aeb7c1; }
+</style>
+</head>
+<body>
+<div class="top"><h1 id="title">newCS2</h1><div class="coins" id="coins"></div></div>
+<div class="wrap" id="app">Ładowanie...</div>
+<script>
+(function () {
+  'use strict';
+  var view = (new URLSearchParams(location.search).get('v') === 'market') ? 'market' : 'shop';
+  var app = document.getElementById('app');
+  var WEAPONS = { 1: 'Desert Eagle', 2: 'Dual Berettas', 3: 'Five-SeveN', 4: 'Glock-18', 7: 'AK-47', 8: 'AUG', 9: 'AWP', 10: 'FAMAS', 13: 'Galil AR', 16: 'M4A4', 17: 'MAC-10', 19: 'P90', 24: 'UMP-45', 26: 'PP-Bizon', 32: 'P2000', 33: 'MP7', 34: 'MP9', 36: 'P250', 39: 'SG 553', 40: 'SSG 08', 60: 'M4A1-S', 61: 'USP-S', 63: 'CZ75-Auto', 64: 'R8 Revolver', 500: 'Bayonet', 507: 'Karambit', 508: 'M9 Bayonet', 515: 'Butterfly Knife', 1314: 'Zestaw utworów', 19001: 'Moneta do Sklepu' };
+  var RARITY = ['', 'Konsumencka', 'Przemysłowa', 'Wojskowa', 'Ograniczona', 'Tajna', 'Ukryta', 'Złota'];
+  var MUSIC = { 900: 'Malik Montana, Mixtape', 901: 'Kali, California', 902: 'Valve, CS2' };
+
+  function api(path, method, body) {
+    var o = { method: method || 'GET', credentials: 'same-origin', headers: {} };
+    if (body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    return fetch('/api/' + path, o).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) { var e = new Error(d.error || 'Błąd'); e.status = r.status; throw e; }
+        return d;
+      });
+    });
+  }
+  function el(tag, props, kids) {
+    var e = document.createElement(tag);
+    for (var k in (props || {})) { if (k === 'text') e.textContent = props[k]; else if (k === 'class') e.className = props[k]; else e.setAttribute(k, props[k]); }
+    (kids || []).forEach(function (c) { e.appendChild(c); });
+    return e;
+  }
+  function name(it) {
+    if (it.name) return it.name;
+    if (it.music_id != null && MUSIC[it.music_id]) return 'Zestaw utworów | ' + MUSIC[it.music_id];
+    var n = WEAPONS[it.def_index] || ('Przedmiot #' + it.def_index);
+    return it.paint_index != null ? n + ' | skin #' + it.paint_index : n;
+  }
+  function setCoins(n) { document.getElementById('coins').innerHTML = '<i></i>' + n; }
+  function msg(t, ok) { var m = el('div', { class: 'msg' + (ok ? ' ok' : ''), text: t }); app.insertBefore(m, app.firstChild); setTimeout(function () { m.remove(); }, 5000); }
+
+  function login() {
+    var u = el('input', { placeholder: 'Login' }), p = el('input', { placeholder: 'Hasło', type: 'password' });
+    var b = el('button', { text: 'Zaloguj' });
+    var box = el('div', { class: 'login' }, [el('h2', { text: 'Zaloguj się kontem newCS2' }), u, el('br'), p, el('br'), b]);
+    b.onclick = function () { api('login', 'POST', { username: u.value, password: p.value }).then(start).catch(function (e) { msg(e.message); }); };
+    p.onkeydown = function (e) { if (e.key === 'Enter') b.onclick(); };
+    app.innerHTML = ''; app.appendChild(box);
+  }
+
+  function card(it, price, sub, label, fn, disabled) {
+    var b = el('button', { text: label });
+    if (disabled) b.disabled = true; else b.onclick = function () { b.disabled = true; fn(b); };
+    return el('div', { class: 'item r' + (it.rarity || 1) }, [
+      el('b', { text: name(it) }),
+      el('div', { class: 'meta', text: [RARITY[it.rarity] || '', it.paint_wear != null ? 'float ' + Number(it.paint_wear).toFixed(4) : '', sub || ''].filter(Boolean).join(' · ') || ' ' }),
+      el('div', { class: 'price', text: price + ' monet' }), b]);
+  }
+
+  function shop(me) {
+    return api('shop').then(function (d) {
+      var items = d.items || [];
+      app.innerHTML = ''; app.appendChild(el('h2', { text: 'Dostępne teraz - kupisz za monety' }));
+      if (!items.length) { app.appendChild(el('div', { class: 'empty', text: 'Sklep jest chwilowo pusty.' })); return; }
+      var g = el('div', { class: 'grid' });
+      items.forEach(function (s) {
+        var left = s.supply_limit != null ? (s.supply_limit - s.sold) : null;
+        var out = (left != null && left <= 0) || (s.once_per_account && s.bought);
+        var sub = left != null ? 'zostało: ' + Math.max(0, left) : (s.once_per_account ? 'raz na konto' : '');
+        g.appendChild(card(s.item, s.price, sub, out ? (s.bought ? 'Kupione' : 'Wyprzedane') : 'Kup', function (b) {
+          api('shop', 'POST', { action: 'buy', id: s.id }).then(function (r) { setCoins(r.coins); msg('Kupiono: ' + name(s.item), true); shop(me); }).catch(function (e) { msg(e.message); b.disabled = false; });
+        }, out));
+      });
+      app.appendChild(g);
+    });
+  }
+
+  function market(me) {
+    return api('market').then(function (d) {
+      var ls = d.listings || [];
+      app.innerHTML = ''; app.appendChild(el('h2', { text: 'Rynek graczy - oferty na sprzedaż' }));
+      if (!ls.length) { app.appendChild(el('div', { class: 'empty', text: 'Brak ofert.' })); return; }
+      var g = el('div', { class: 'grid' });
+      ls.forEach(function (l) {
+        g.appendChild(card(l.item, l.price, 'sprzedaje: ' + l.seller, l.mine ? 'Twoja oferta' : 'Kup', function (b) {
+          api('market', 'POST', { action: 'buy', listing_id: l.id }).then(function (r) { setCoins(r.coins); msg('Kupiono: ' + name(l.item), true); market(me); }).catch(function (e) { msg(e.message); b.disabled = false; });
+        }, l.mine));
+      });
+      app.appendChild(g);
+    });
+  }
+
+  function start() {
+    document.getElementById('title').textContent = view === 'market' ? 'newCS2 · Rynek' : 'newCS2 · Sklep';
+    api('me').then(function (d) {
+      if (!d.user) { login(); return; }
+      setCoins(d.user.coins);
+      return (view === 'market' ? market : shop)(d.user);
+    }).catch(function (e) { if (e.status === 401) login(); else app.textContent = e.message; });
+  }
+  start();
+  setInterval(function () { api('me').then(function (d) { setCoins(d.user.coins); }).catch(function () {}); }, 15000);
+})();
+</script>
+</body>
+</html>
