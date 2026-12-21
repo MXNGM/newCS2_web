@@ -6,6 +6,7 @@ const handlers = {
   'gc-login': require('../lib/handlers/gc-login'),
   'gc-mission': require('../lib/handlers/gc-mission'),
   'gc-profile': require('../lib/handlers/gc-profile'),
+  'ingame-list': require('../lib/handlers/ingame-list'),
   inventory: require('../lib/handlers/inventory'),
   login: require('../lib/handlers/login'),
   logout: require('../lib/handlers/logout'),
