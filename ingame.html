@@ -33,6 +33,7 @@
   .msg.ok { background: #13261b; border-color: #2c6a40; }
   .login { max-width: 300px; margin: 50px auto; } .login h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
   .login button { width: 100%; margin-top: 8px; }
+  .demo { display: inline-block; margin: 0 0 14px 12px; padding: 2px 10px; border: 1px dashed #6a3b1c; border-radius: 999px; color: var(--accent); font-size: 11px; letter-spacing: 1px; }
   .empty { color: var(--dim); padding: 50px 0; text-align: center; }
 </style>
 </head>
@@ -92,11 +93,29 @@
       (function () { var pr = el('div', { class: 'price' }); pr.innerHTML = COIN + '<span>' + price + '</span>'; var ft = el('div', { class: 'foot' }, [pr, b]); return ft; })()]);
   }
 
+  // przykladowe oferty (tylko podglad, gdy sklep/rynek jest pusty) - przyciski nieaktywne
+  var DEMO_SHOP = [
+    { item: { def_index: 7, name: 'AK-47 | Redline', rarity: 5, paint_wear: 0.1423 }, price: 250, sub: 'zostało: 3' },
+    { item: { def_index: 9, name: 'AWP | Atrium', rarity: 4, paint_wear: 0.0612 }, price: 180, sub: 'raz na konto' },
+    { item: { def_index: 507, name: 'Karambit | Fade', rarity: 7, paint_wear: 0.0213 }, price: 1200, sub: 'LIMITOWANY ZAPAS · zostało: 1' },
+    { item: { def_index: 1314, music_id: 900, rarity: 3 }, price: 90, sub: '' }
+  ];
+  var DEMO_MARKET = [
+    { item: { def_index: 4, name: 'Glock-18 | Fade', rarity: 5, paint_wear: 0.0102 }, price: 140, seller: 'hamax' },
+    { item: { def_index: 61, name: 'USP-S | Kill Confirmed', rarity: 6, paint_wear: 0.2211 }, price: 320, seller: 'testUser' },
+    { item: { def_index: 16, name: 'M4A4 | Howl', rarity: 6, paint_wear: 0.0387 }, price: 900, seller: 'MXNGM' }
+  ];
+  function demoGrid(list, label, kind) {
+    var g = el('div', { class: 'grid' });
+    list.forEach(function (s) { g.appendChild(card(s.item, s.price, kind === 'market' ? 'sprzedaje: ' + s.seller : s.sub, label, function () {}, true)); });
+    return g;
+  }
+
   function shop(me) {
     return api('shop').then(function (d) {
       var items = d.items || [];
       app.innerHTML = ''; app.appendChild(el('p', { class: 'sub', text: 'Dostępne teraz za monety' }));
-      if (!items.length) { app.appendChild(el('div', { class: 'empty', text: 'Sklep jest chwilowo pusty.' })); return; }
+      if (!items.length) { app.firstChild.appendChild(el('span', { class: 'demo', text: 'TEST · PRZYKŁADOWE OFERTY' })); app.appendChild(demoGrid(DEMO_SHOP, 'Wkrótce', 'shop')); return; }
       var g = el('div', { class: 'grid' });
       items.forEach(function (s) {
         var left = s.supply_limit != null ? (s.supply_limit - s.sold) : null;
@@ -114,7 +133,7 @@
     return api('market').then(function (d) {
       var ls = d.listings || [];
       app.innerHTML = ''; app.appendChild(el('p', { class: 'sub', text: 'Oferty graczy' }));
-      if (!ls.length) { app.appendChild(el('div', { class: 'empty', text: 'Brak ofert.' })); return; }
+      if (!ls.length) { app.firstChild.appendChild(el('span', { class: 'demo', text: 'TEST · PRZYKŁADOWE OFERTY' })); app.appendChild(demoGrid(DEMO_MARKET, 'Wkrótce', 'market')); return; }
       var g = el('div', { class: 'grid' });
       ls.forEach(function (l) {
         g.appendChild(card(l.item, l.price, 'sprzedaje: ' + l.seller, l.mine ? 'Twoja oferta' : 'Kup', function (b) {
